@@ -1,0 +1,74 @@
+
+import User from "../models/User.js";
+import { registerSchema } from "../validators/authValidator.js";
+
+export const registerUser = async (req, res) => {
+
+  // DEBUGGING: These must be inside the function
+  console.log("Incoming body:", req.body);
+  console.log("Full name:", req.body?.fullName);
+
+  try {
+    // 1. Validate incoming data
+    const result = registerSchema.safeParse(req.body);
+
+    if (!result.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed",
+        errors: result.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
+
+    const { fullName, email, password, role } = result.data;
+
+    // 2. Check existing user
+    const existingUser = await User.findOne({ email });
+
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: "Email is already registered",
+      });
+    }
+
+    // 3. Create user
+    const user = await User.create({
+      fullName,
+      email,
+      password,
+      role,
+    });
+
+    // 4. Return response without password
+    return res.status(201).json({
+      success: true,
+      message: "Registration successful",
+      user: {
+        id: user._id,
+        fullName: user.fullName,
+        email: user.email,
+        role: user.role,
+        createdAt: user.createdAt,
+      },
+    });
+
+  } catch (error) {
+    console.error("Registration Error:", error);
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Email is already registered",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};
