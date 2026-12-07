@@ -21,3 +21,17 @@ export const registerSchema = z.object({
 
   role: z.enum(["student", "faculty"]).default("student"),
 });
+
+
+// Login validation
+export const loginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Please enter a valid email address")
+    .transform((value) => value.toLowerCase()),
+
+  password: z
+    .string()
+    .min(1, "Password is required"),
+});
