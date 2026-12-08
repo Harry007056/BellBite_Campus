@@ -2,7 +2,9 @@
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
-
+import adminRoutes from "./routes/adminRoutes.js";
+import staffRoutes from "./routes/staffRoutes.js";
+import studentRoutes from "./routes/studentRoutes.js";
 import connectDB from "./config/database.js";
 import authRoutes from "./routes/authRoutes.js";
 
@@ -38,7 +40,9 @@ app.use((req, res, next) => {
   }
   next();
 });
-
+app.use("/api/admin", adminRoutes);
+app.use("/api/staff", staffRoutes);
+app.use("/api/student", studentRoutes);
 // API Routes
 app.use("/api/auth", authRoutes);
 
