@@ -4,6 +4,11 @@ import menuRoutes from "./routes/menuRoutes.js";
 import express from "express";
 import cors from "cors";
 
+import {
+  razorpayWebhook
+} from "./controllers/paymentController.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
+import cartRoutes from "./routes/cartRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import staffRoutes from "./routes/staffRoutes.js";
 import studentRoutes from "./routes/studentRoutes.js";
@@ -13,8 +18,29 @@ import connectDB from "./config/database.js";
 
 const app = express();
 
-// Middleware
+
+
+// Webhook must receive the raw request body
+app.post(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json" }),
+  razorpayWebhook
+);
+
+// Normal JSON parser for other APIs
 app.use(express.json());
+
+// Other routes
+app.use("/api/payments", paymentRoutes);
+
+// Middleware
+app.use(
+  express.json({
+    verify: (req, res, buf) => {
+      req.rawBody = Buffer.from(buf);
+    },
+  })
+);
 
 app.use(
   cors({
@@ -50,6 +76,9 @@ app.use("/api/auth", authRoutes);
 
 // Menu Routes
 app.use("/api/menu", menuRoutes);
+
+// Cart Routes
+app.use("/api/cart", cartRoutes);
 
 // API Health
 app.get("/api/health", (req, res) => {
