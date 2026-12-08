@@ -36,7 +36,6 @@ const userSchema = new mongoose.Schema(
       default: true,
     },
 
-    // Cloudinary Profile Image
     profileImage: {
       url: {
         type: String,
@@ -48,19 +47,15 @@ const userSchema = new mongoose.Schema(
       },
     },
   },
-  {
-    timestamps: true,
-  }
+  { timestamps: true }
 );
 
-// Hash password before saving
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;
 
   this.password = await bcrypt.hash(this.password, 12);
 });
 
-// Compare entered password with stored hash
 userSchema.methods.comparePassword = async function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
 };

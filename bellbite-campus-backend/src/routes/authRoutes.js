@@ -1,6 +1,8 @@
 
 import express from "express";
+
 import { protect } from "../middleware/auth.middleware.js";
+import { authorizeRoles } from "../middleware/role.middleware.js";
 import upload from "../middleware/upload.middleware.js";
 
 import {
@@ -10,6 +12,7 @@ import {
   updateProfile,
   changePassword,
   uploadProfileImage,
+  createStaffAdmin,
 } from "../controllers/authController.js";
 
 const router = express.Router();
@@ -31,6 +34,14 @@ router.post(
   protect,
   upload.single("profilePicture"),
   uploadProfileImage
+);
+
+// Admin creates Staff or Admin accounts
+router.post(
+  "/create-staff-admin",
+  protect,
+  authorizeRoles("admin"),
+  createStaffAdmin
 );
 
 export default router;

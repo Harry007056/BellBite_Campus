@@ -1,12 +1,11 @@
 
 import jwt from "jsonwebtoken";
+import User from "../models/User.js";
 
-export const protect = (req, res, next) => {
+export const protect = async (req, res, next) => {
   try {
-    // 1. Get Authorization header
     const authHeader = req.headers.authorization;
 
-    // 2. Check whether token exists
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return res.status(401).json({
         success: false,
@@ -14,28 +13,37 @@ export const protect = (req, res, next) => {
       });
     }
 
-    // 3. Extract token
     const token = authHeader.split(" ")[1];
 
-    // 4. Verify JWT
     const decoded = jwt.verify(token, process.env.JWT_SECRET, {
       issuer: "bellbite-campus",
       audience: "bellbite-campus-users",
     });
 
-    // 5. Attach user information to request
-    req.user = decoded;
+    const user = await User.findById(decoded.id);
 
-    // 6. Allow request to continue
+    if (!user || !user.isActive) {
+      return res.status(401).json({
+        success: false,
+        message: "Account not found or inactive.",
+      });
+    }
+
+    req.user = {
+      id: user._id.toString(),
+      role: user.role,
+    };
+
     next();
-
   } catch (error) {
+    console.error("JWT ERROR:", error.name, error.message);
+
     return res.status(401).json({
       success: false,
       message:
         error.name === "TokenExpiredError"
           ? "Token expired. Please login again."
-          : "Invalid token.",
+          : "Invalid or expired authentication token.",
     });
   }
 };

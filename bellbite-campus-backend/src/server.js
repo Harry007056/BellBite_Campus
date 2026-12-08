@@ -1,14 +1,15 @@
 
+import "dotenv/config";
+import menuRoutes from "./routes/menuRoutes.js";
 import express from "express";
-import dotenv from "dotenv";
 import cors from "cors";
+
 import adminRoutes from "./routes/adminRoutes.js";
 import staffRoutes from "./routes/staffRoutes.js";
 import studentRoutes from "./routes/studentRoutes.js";
-import connectDB from "./config/database.js";
 import authRoutes from "./routes/authRoutes.js";
 
-dotenv.config();
+import connectDB from "./config/database.js";
 
 const app = express();
 
@@ -22,7 +23,7 @@ app.use(
   })
 );
 
-// Health check API
+// Health check
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -30,8 +31,8 @@ app.get("/", (req, res) => {
     status: "Server is running",
   });
 });
- 
-// Middleware to log request details for /register route
+
+// Register request debugging
 app.use((req, res, next) => {
   if (req.path.includes("/register")) {
     console.log("Content-Type:", req.headers["content-type"]);
@@ -40,13 +41,17 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+// API Routes
 app.use("/api/admin", adminRoutes);
 app.use("/api/staff", staffRoutes);
 app.use("/api/student", studentRoutes);
-// API Routes
 app.use("/api/auth", authRoutes);
 
-// Dedicated health check
+// Menu Routes
+app.use("/api/menu", menuRoutes);
+
+// API Health
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
