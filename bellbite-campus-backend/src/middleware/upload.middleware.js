@@ -1,23 +1,27 @@
-
 import multer from "multer";
 
-// Store image temporarily in memory
 const storage = multer.memoryStorage();
-
-// Validate uploaded files
-const fileFilter = (req, file, cb) => {
-  if (file.mimetype.startsWith("image/")) {
-    cb(null, true);
-  } else {
-    cb(new Error("Only image files are allowed"), false);
-  }
-};
 
 const upload = multer({
   storage,
-  fileFilter,
+
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5 MB
+    fileSize: 2 * 1024 * 1024,
+    files: 1,
+  },
+
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ];
+
+    if (!allowedTypes.includes(file.mimetype)) {
+      return cb(new Error("Only JPG, PNG and WEBP images are allowed"));
+    }
+
+    cb(null, true);
   },
 });
 

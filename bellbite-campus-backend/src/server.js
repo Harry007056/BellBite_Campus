@@ -5,12 +5,22 @@ import express from "express";
 import http from "http";
 import cors from "cors";
 
+import {
+  securityHeaders,
+  globalLimiter,
+} from "./middleware/security.middleware.js";
+import {
+  notFound,
+  errorHandler,
+} from "./middleware/error.middleware.js";
 import { initializeSocket } from "./config/socket.js";
 import connectDB from "./config/database.js";
 
 // Routes
 import notificationRoutes from "./routes/notificationRoutes.js";
 import menuRoutes from "./routes/menuRoutes.js";
+import healthRoutes from "./routes/healthRoutes.js";
+import orderRoutes from "./routes/orderRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
@@ -25,6 +35,10 @@ import {
 
 const app = express();
 
+const allowedOrigins = [
+  process.env.CLIENT_URL,
+];
+
 // HTTP server for Express + Socket.IO
 const httpServer = http.createServer(app);
 
@@ -34,8 +48,15 @@ const httpServer = http.createServer(app);
 
 app.use(
   cors({
-    origin: process.env.CLIENT_URL,
-    credentials: true,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Not allowed by CORS"));
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
@@ -104,21 +125,19 @@ app.use("/api/menu", menuRoutes);
 
 app.use("/api/cart", cartRoutes);
 
+app.use("/api/orders", orderRoutes);
+
 app.use("/api/payments", paymentRoutes);
 
 app.use("/api/notifications", notificationRoutes);
 
-// ==========================================
-// API HEALTH CHECK
-// ==========================================
+app.use(securityHeaders);
+app.use(globalLimiter);
 
-app.get("/api/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "BellBite Campus API is running",
-    environment: process.env.NODE_ENV,
-  });
-});
+app.use("/api/health", healthRoutes);
+
+app.use(notFound);
+app.use(errorHandler);
 
 // ==========================================
 // START SERVER

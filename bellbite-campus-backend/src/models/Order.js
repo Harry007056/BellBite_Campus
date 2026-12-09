@@ -144,12 +144,9 @@ const orderSchema = new mongoose.Schema(
 // ==========================================
 // DATABASE INDEXES
 // ==========================================
-
 orderSchema.index({ user: 1, createdAt: -1 });
-
-orderSchema.index({ razorpayOrderId: 1 });
-
 orderSchema.index({ orderStatus: 1, createdAt: -1 });
+orderSchema.index({ paymentStatus: 1, createdAt: -1 });
 
 // ==========================================
 // EXPORT MODEL
