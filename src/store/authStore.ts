@@ -1,26 +1,27 @@
 import axios from 'axios';
 import { create } from 'zustand';
-import { apiClient, refreshSession, type AuthResponse } from '../services/api';
+import { apiClient } from '../services/api';
 
-export type UserRole = 'student' | 'college_staff' | 'faculty' | 'canteen_admin';
+export type UserRole = 'student' | 'faculty' | 'canteen_staff' | 'admin';
 
 export type User = {
-  id: number;
-  full_name: string;
+  id: string;
+  fullName: string;
   email: string;
-  college_id: string;
-  phone_number: string;
   role: UserRole;
-  is_active: boolean;
-  is_approved: boolean;
+  isActive?: boolean;
+  profileImage?: { url: string | null; publicId: string | null };
 };
 
 type Credentials = { email: string; password: string };
 type Registration = Credentials & {
-  full_name: string;
-  college_id: string;
-  phone_number: string;
-  role: Exclude<UserRole, 'canteen_admin'>;
+  fullName: string;
+  role: 'student' | 'faculty';
+};
+
+type AuthResponse = {
+  token: string;
+  user: User;
 };
 
 type AuthState = {
@@ -37,9 +38,13 @@ type AuthState = {
 
 let initialization: Promise<void> | null = null;
 
+function normalizeUser(user: User & { _id?: string }): User {
+  return { ...user, id: user.id || user._id || '' };
+}
+
 function saveAuth(response: AuthResponse) {
-  window.sessionStorage.setItem('bellbite_access_token', response.access_token);
-  return { accessToken: response.access_token, user: response.user };
+  window.sessionStorage.setItem('bellbite_access_token', response.token);
+  return { accessToken: response.token, user: normalizeUser(response.user) };
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -51,17 +56,21 @@ export const useAuthStore = create<AuthState>((set) => ({
   initialize: () => {
     if (!initialization) {
       initialization = (async () => {
+        const token = window.sessionStorage.getItem('bellbite_access_token');
+        if (!token) {
+          set({ isInitialized: true });
+          return;
+        }
+
+        set({ accessToken: token });
         try {
-          const response = await refreshSession();
-          const auth = saveAuth(response);
-          set(auth);
-          const { data: user } = await apiClient.get<User>('/users/me');
-          set({ user, isInitialized: true, authError: null });
+          const { data } = await apiClient.get<{ user: User & { _id?: string } }>('/auth/profile');
+          set({ user: normalizeUser(data.user), isInitialized: true, authError: null });
         } catch (error) {
           const unauthenticated = axios.isAxiosError(error) && error.response?.status === 401;
-          window.sessionStorage.removeItem('bellbite_access_token');
+          if (unauthenticated) window.sessionStorage.removeItem('bellbite_access_token');
           set({
-            accessToken: null,
+            accessToken: unauthenticated ? null : token,
             user: null,
             isInitialized: true,
             authError: unauthenticated ? null : 'Authentication service is unavailable. Try again later.'
@@ -78,25 +87,19 @@ export const useAuthStore = create<AuthState>((set) => ({
     const { data } = await apiClient.post<AuthResponse>('/auth/login', credentials);
     const auth = saveAuth(data);
     set({ ...auth, authError: null, isInitialized: true });
-    return data.user;
+    return auth.user;
   },
 
   register: async (registration) => {
     const { data } = await apiClient.post<AuthResponse>('/auth/register', registration);
     const auth = saveAuth(data);
     set({ ...auth, authError: null, isInitialized: true });
-    return data.user;
+    return auth.user;
   },
 
   logout: async () => {
-    try {
-      await apiClient.post('/auth/logout', null, {
-        headers: { 'X-Requested-With': 'XMLHttpRequest' }
-      });
-    } finally {
-      window.sessionStorage.removeItem('bellbite_access_token');
-      set({ accessToken: null, user: null, isInitialized: true, authError: null });
-    }
+    window.sessionStorage.removeItem('bellbite_access_token');
+    set({ accessToken: null, user: null, isInitialized: true, authError: null });
   },
 
   clearSession: () => {

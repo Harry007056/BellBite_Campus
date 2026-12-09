@@ -8,7 +8,7 @@ const router = express.Router();
 router.get(
   "/dashboard",
   protect,
-  authorizeRoles("staff", "admin"),
+  authorizeRoles("canteen_staff", "admin"),
   (req, res) => {
     res.status(200).json({
       success: true,

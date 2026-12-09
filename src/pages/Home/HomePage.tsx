@@ -1,19 +1,35 @@
+import { useEffect, useState } from 'react';
 import { ArrowRight, BadgeCheck, Clock3, HeartHandshake, Leaf, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { FoodCard } from '../../components/food/FoodCard';
 import { SectionHeader } from '../../components/common/SectionHeader';
 import { Footer } from '../../components/layout/Footer';
 import { Navbar } from '../../components/layout/Navbar';
+import { apiClient, getApiErrorMessage } from '../../services/api';
+import type { MenuItem } from '../../types/api';
 import {
   benefits,
   categories,
-  featuredFoods,
   howSteps,
-  testimonials,
-  todaySpecial
+  testimonials
 } from '../../data/mockData';
 
 export function HomePage() {
+  const [featuredFoods, setFeaturedFoods] = useState<MenuItem[]>([]);
+  const [menuError, setMenuError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    apiClient.get<{ menu: MenuItem[] }>('/menu', { params: { limit: 4 } })
+      .then(({ data }) => {
+        if (active) setFeaturedFoods(data.menu);
+      })
+      .catch((error: unknown) => {
+        if (active) setMenuError(getApiErrorMessage(error));
+      });
+    return () => { active = false; };
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#FFF3E7] text-[#4A2922]">
       <Navbar />
@@ -86,14 +102,14 @@ export function HomePage() {
 
           <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {categories.map((category) => (
-              <div key={category.name} className={`rounded-[28px] border border-[#F5D8C7] ${category.accent} p-6 shadow-sm`}>
+              <Link to={`/menu/${category.slug}`} key={category.slug} className={`block rounded-[28px] border border-[#F5D8C7] ${category.accent} p-6 shadow-sm transition-transform hover:-translate-y-1`}>
                 <div className="flex items-center justify-between">
                   <span className="text-4xl">{category.emoji}</span>
                   <span className="rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-[#963F2B]">{category.name}</span>
                 </div>
                 <h3 className="mt-5 text-2xl font-bold text-[#4A2922]">{category.name}</h3>
                 <p className="mt-3 text-sm leading-6 text-[#4F3B36]">{category.description}</p>
-              </div>
+              </Link>
             ))}
           </div>
         </section>
@@ -106,34 +122,24 @@ export function HomePage() {
               description="Smart menu highlights designed around campus cravings, class schedules and busy midday breaks."
             />
 
+            {menuError ? <p role="alert" className="mt-8 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{menuError}</p> : null}
+            {!menuError && featuredFoods.length === 0 ? <p className="mt-8 text-[#674946]">No menu items are available right now.</p> : null}
             <div className="mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
               {featuredFoods.map((food) => (
-                <FoodCard key={food.id} food={food} />
+                <FoodCard key={food._id} food={food} />
               ))}
             </div>
           </div>
         </section>
 
         <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="overflow-hidden rounded-[30px] border border-[#F1D3C0] bg-[#4A2922] text-white shadow-[0_30px_60px_rgba(54,29,26,0.15)] lg:grid lg:grid-cols-[1.1fr,0.9fr]">
-            <div className="p-8 md:p-10">
-              <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#F8C0A1]">Today’s special</p>
-              <h3 className="mt-4 font-display text-3xl font-semibold md:text-4xl">{todaySpecial.name}</h3>
-              <p className="mt-4 max-w-lg text-base leading-7 text-[#F5D7CD]">{todaySpecial.description}</p>
-
-              <div className="mt-8 flex flex-wrap items-center gap-4">
-                <span className="rounded-full bg-[#FF8A35] px-4 py-2 text-xl font-bold">₹{todaySpecial.price}</span>
-                <Link to="/menu" className="rounded-full border border-[#F9B892] bg-white/10 px-5 py-3 font-semibold text-white">
-                  Claim today’s deal
-                </Link>
-              </div>
-            </div>
-
-            <img
-              src={todaySpecial.image}
-              alt={todaySpecial.name}
-              className="h-full min-h-[280px] w-full object-cover"
-            />
+          <div className="rounded-[30px] bg-[#4A2922] p-8 text-white shadow-[0_30px_60px_rgba(54,29,26,0.15)] md:p-10">
+            <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#F8C0A1]">Make your break count</p>
+            <h3 className="mt-4 font-display text-3xl font-semibold md:text-4xl">Order ahead. Pick up on your schedule.</h3>
+            <p className="mt-4 max-w-2xl text-base leading-7 text-[#F5D7CD]">Browse the live canteen menu, pay online or at pickup, and follow your order as it is prepared.</p>
+            <Link to="/menu" className="mt-8 inline-flex rounded-full border border-[#F9B892] bg-white/10 px-5 py-3 font-semibold text-white">
+              Explore today’s menu
+            </Link>
           </div>
         </section>
 

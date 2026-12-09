@@ -8,7 +8,7 @@ import mongoose from "mongoose";
 // ==========================================
 export const addToCart = async (req, res) => {
   try {
-    const { menuItem, quantity = 1 } = req.body;
+    const { menuItemId: menuItem, quantity = 1 } = req.body;
 
     if (!mongoose.isValidObjectId(menuItem)) {
       return res.status(400).json({

@@ -1,99 +1,55 @@
-import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import type { User } from '../store/authStore';
+import axios from 'axios';
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1';
-
-export type AuthResponse = {
-  access_token: string;
-  token_type: 'bearer';
-  expires_in: number;
-  user: User;
-};
-
-type RetriableRequestConfig = InternalAxiosRequestConfig & {
-  _retry?: boolean;
-};
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000/api';
 
 export const apiClient = axios.create({
-  baseURL: apiBaseUrl,
-  withCredentials: true,
-  headers: { 'Content-Type': 'application/json' }
+  baseURL: apiBaseUrl
 });
 
-let refreshInFlight: Promise<string> | null = null;
-
 apiClient.interceptors.request.use((config) => {
-  // Read lazily so authStore can use this client without a module initialization cycle.
   const token = window.sessionStorage.getItem('bellbite_access_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
 apiClient.interceptors.response.use(
   (response) => response,
-  async (error: AxiosError) => {
-    const request = error.config as RetriableRequestConfig | undefined;
-    const isAuthRequest = request?.url?.includes('/auth/');
-    if (error.response?.status !== 401 || !request || request._retry || isAuthRequest) {
-      return Promise.reject(error);
-    }
-
-    request._retry = true;
-    try {
-      if (!refreshInFlight) {
-        refreshInFlight = axios
-          .post<AuthResponse>(
-            `${apiBaseUrl}/auth/refresh`,
-            null,
-            {
-              withCredentials: true,
-              headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            }
-          )
-          .then(({ data }) => {
-            window.sessionStorage.setItem('bellbite_access_token', data.access_token);
-            return data.access_token;
-          })
-          .finally(() => {
-            refreshInFlight = null;
-          });
+  (error: unknown) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      const requestUrl = error.config?.url ?? '';
+      if (!requestUrl.endsWith('/auth/login') && !requestUrl.endsWith('/auth/register')) {
+        window.sessionStorage.removeItem('bellbite_access_token');
+        window.dispatchEvent(new Event('bellbite:session-expired'));
       }
-
-      const accessToken = await refreshInFlight;
-      request.headers.Authorization = `Bearer ${accessToken}`;
-      return apiClient(request);
-    } catch (refreshError) {
-      window.sessionStorage.removeItem('bellbite_access_token');
-      window.dispatchEvent(new CustomEvent('bellbite:session-expired'));
-      return Promise.reject(refreshError);
     }
+    return Promise.reject(error);
   }
 );
 
-export async function refreshSession(): Promise<AuthResponse> {
-  const { data } = await axios.post<AuthResponse>(
-    `${apiBaseUrl}/auth/refresh`,
-    null,
-    {
-      withCredentials: true,
-      headers: { 'X-Requested-With': 'XMLHttpRequest' }
-    }
-  );
-  return data;
-}
-
 export function getApiErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
-    const detail: unknown = error.response?.data?.detail;
-    if (typeof detail === 'string') return detail;
-    if (Array.isArray(detail)) {
-      return detail
-        .map((issue) => (typeof issue?.msg === 'string' ? issue.msg : 'Invalid input'))
+    const data = error.response?.data as
+      | { message?: unknown; errors?: unknown }
+      | undefined;
+    if (typeof data?.message === 'string') return data.message;
+    if (Array.isArray(data?.errors)) {
+      return data.errors
+        .map((issue) => {
+          if (typeof issue === 'object' && issue !== null && 'message' in issue) {
+            return String(issue.message);
+          }
+          return 'Invalid input';
+        })
+        .join('. ');
+    }
+    if (data?.errors && typeof data.errors === 'object') {
+      return Object.values(data.errors as Record<string, unknown>)
+        .flatMap((messages) => Array.isArray(messages) ? messages : [messages])
+        .filter((message): message is string => typeof message === 'string')
         .join('. ');
     }
     if (!error.response) return 'Cannot reach BellBite. Check your connection and try again.';
   }
+  if (error instanceof Error && error.message) return error.message;
   return 'Something went wrong. Please try again.';
 }

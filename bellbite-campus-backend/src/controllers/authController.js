@@ -368,9 +368,9 @@ export const uploadProfileImage = async (req, res) => {
 
     uploadedPublicId = result.public_id;
 
-    const oldPublicId = user.profilePicture?.publicId;
+    const oldPublicId = user.profileImage?.publicId;
 
-    user.profilePicture = {
+    user.profileImage = {
       url: result.secure_url,
       publicId: result.public_id,
     };
@@ -389,7 +389,7 @@ export const uploadProfileImage = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Profile picture uploaded successfully",
-      profilePicture: user.profilePicture,
+      profileImage: user.profileImage,
     });
   } catch (error) {
     // Clean up newly uploaded image if database save fails.

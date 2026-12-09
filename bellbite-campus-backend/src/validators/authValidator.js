@@ -18,9 +18,7 @@ export const registerSchema = z.object({
 
   role: z.enum([
     "student",
-    "faculty",
-    "canteen_staff",
-    "admin"
+    "faculty"
   ]).default("student"),
 });
 

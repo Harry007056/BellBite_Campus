@@ -1,22 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../../services/api';
-import { useAuthStore, type UserRole } from '../../store/authStore';
+import { useAuthStore } from '../../store/authStore';
 
-const publicRoles: { value: Exclude<UserRole, 'canteen_admin'>; label: string }[] = [
+const publicRoles: { value: 'student' | 'faculty'; label: string }[] = [
   { value: 'student', label: 'Student' },
-  { value: 'college_staff', label: 'College staff' },
   { value: 'faculty', label: 'Faculty' }
 ];
 
 export function RegisterPage() {
   const [form, setForm] = useState({
-    full_name: '',
+    fullName: '',
     email: '',
-    college_id: '',
-    phone_number: '',
     password: '',
-    role: 'student' as Exclude<UserRole, 'canteen_admin'>
+    role: 'student' as 'student' | 'faculty'
   });
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -33,7 +30,7 @@ export function RegisterPage() {
     setIsSubmitting(true);
     try {
       const user = await register(form);
-      navigate(user.role === 'canteen_admin' ? '/admin' : '/orders', { replace: true });
+      navigate(user.role === 'admin' ? '/admin' : user.role === 'canteen_staff' ? '/staff' : '/menu', { replace: true });
     } catch (submitError) {
       setError(getApiErrorMessage(submitError));
     } finally {
@@ -51,19 +48,11 @@ export function RegisterPage() {
         <form className="mt-7 grid gap-5 sm:grid-cols-2" onSubmit={handleSubmit}>
           <label className="block sm:col-span-2">
             <span className="mb-2 block text-sm font-medium text-[#4A2922]">Full name</span>
-            <input required minLength={2} maxLength={120} autoComplete="name" value={form.full_name} onChange={(event) => update('full_name', event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
+            <input required minLength={3} maxLength={60} autoComplete="name" value={form.fullName} onChange={(event) => update('fullName', event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
           </label>
           <label className="block">
             <span className="mb-2 block text-sm font-medium text-[#4A2922]">College email</span>
             <input required type="email" autoComplete="email" value={form.email} onChange={(event) => update('email', event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
-          </label>
-          <label className="block">
-            <span className="mb-2 block text-sm font-medium text-[#4A2922]">College ID</span>
-            <input required maxLength={80} value={form.college_id} onChange={(event) => update('college_id', event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
-          </label>
-          <label className="block">
-            <span className="mb-2 block text-sm font-medium text-[#4A2922]">Phone number</span>
-            <input required type="tel" autoComplete="tel" minLength={7} maxLength={32} value={form.phone_number} onChange={(event) => update('phone_number', event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
           </label>
           <label className="block">
             <span className="mb-2 block text-sm font-medium text-[#4A2922]">I am a</span>
@@ -72,8 +61,8 @@ export function RegisterPage() {
             </select>
           </label>
           <label className="block sm:col-span-2">
-            <span className="mb-2 block text-sm font-medium text-[#4A2922]">Password (at least 12 characters)</span>
-            <input required type="password" autoComplete="new-password" minLength={12} maxLength={128} value={form.password} onChange={(event) => update('password', event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
+            <span className="mb-2 block text-sm font-medium text-[#4A2922]">Password (8–72 characters)</span>
+            <input required type="password" autoComplete="new-password" minLength={8} maxLength={72} value={form.password} onChange={(event) => update('password', event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
           </label>
           {error ? <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 sm:col-span-2">{error}</p> : null}
           <button type="submit" disabled={isSubmitting} className="rounded-full bg-[#963F2B] px-5 py-3.5 font-semibold text-white shadow-lg shadow-[#963F2B]/20 transition hover:bg-[#7F3424] active:scale-[0.99] disabled:opacity-60 sm:col-span-2">

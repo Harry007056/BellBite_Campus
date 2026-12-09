@@ -8,21 +8,6 @@ import {
 
 const router = express.Router();
 
-// Admin only
-router.get(
-  "/dashboard",
-  protect,
-  authorizeRoles("admin"),
-  (req, res) => {
-    res.status(200).json({
-      success: true,
-      message: "Welcome to Admin Dashboard"
-    });
-  }
-);
-
-
-
 router.get(
   "/dashboard",
   protect,

@@ -1,22 +1,56 @@
-import { Menu, ShoppingBag, X } from 'lucide-react';
-import { useState } from 'react';
+import { Bell, Menu, ShoppingBag, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
-
-const navLinks = [
-  { label: 'Home', to: '/' },
-  { label: 'Menu', to: '/menu' },
-  { label: 'Orders', to: '/orders' },
-  { label: 'How It Works', to: '/#how-it-works' },
-  { label: 'Contact', to: '/#contact' }
-];
+import { apiClient, getApiErrorMessage } from '../../services/api';
+import { connectSocket } from '../../services/socket';
 
 export function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [logoutError, setLogoutError] = useState('');
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationError, setNotificationError] = useState('');
   const user = useAuthStore((state) => state.user);
+  const accessToken = useAuthStore((state) => state.accessToken);
   const logout = useAuthStore((state) => state.logout);
   const navigate = useNavigate();
+  const isCustomer = user?.role === 'student' || user?.role === 'faculty';
+  const isOperations = user?.role === 'canteen_staff' || user?.role === 'admin';
+  const navLinks = [
+    { label: 'Home', to: '/' },
+    { label: 'Menu', to: '/menu' },
+    ...(isCustomer ? [{ label: 'Orders', to: '/orders' }] : []),
+    ...(isOperations ? [{ label: 'Operations', to: user?.role === 'admin' ? '/admin' : '/staff' }] : []),
+    { label: 'How It Works', to: '/#how-it-works' },
+    { label: 'Contact', to: '/#contact' }
+  ];
+
+  useEffect(() => {
+    if (!user || !accessToken) {
+      setUnreadCount(0);
+      return;
+    }
+
+    let active = true;
+    apiClient.get<{ unreadCount: number }>('/notifications/unread-count')
+      .then(({ data }) => {
+        if (active) {
+          setUnreadCount(data.unreadCount);
+          setNotificationError('');
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) setNotificationError(getApiErrorMessage(error));
+      });
+
+    const socket = connectSocket(accessToken);
+    socket.on('new_notification', () => setUnreadCount((count) => count + 1));
+    socket.on('connect_error', () => setNotificationError('Live notifications are unavailable.'));
+    return () => {
+      active = false;
+      socket.disconnect();
+    };
+  }, [accessToken, user?.id]);
 
   async function handleLogout() {
     setLogoutError('');
@@ -54,15 +88,20 @@ export function Navbar() {
         <div className="hidden items-center gap-3 md:flex">
           {user ? (
             <>
+              <span className="max-w-36 truncate text-sm font-semibold">{user.fullName}</span>
+              <Link to="/notifications" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} className="relative rounded-full border border-[#D99579] p-2 text-[#4A2922]">
+                <Bell size={18} />
+                {unreadCount > 0 ? <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[#963F2B] px-1 text-center text-xs font-bold text-white">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
+              </Link>
               <Link to="/profile" className="rounded-full border border-[#D99579] px-4 py-2 text-sm font-semibold text-[#4A2922] transition-colors hover:bg-[#FDE7DE]">My profile</Link>
               <button type="button" onClick={() => void handleLogout()} className="rounded-full border border-[#D99579] px-4 py-2 text-sm font-semibold text-[#4A2922] transition-colors hover:bg-[#FDE7DE]">Log out</button>
             </>
           ) : (
             <Link to="/login" className="rounded-full border border-[#D99579] px-4 py-2 text-sm font-semibold text-[#4A2922] transition-colors hover:bg-[#FDE7DE]">Log in</Link>
           )}
-          <Link to="/menu" className="flex items-center gap-2 rounded-full bg-[#963F2B] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-[#963F2B]/20 transition-transform hover:scale-[1.02]">
+          <Link to={isCustomer ? '/cart' : '/menu'} className="flex items-center gap-2 rounded-full bg-[#963F2B] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-[#963F2B]/20 transition-transform hover:scale-[1.02]">
             <ShoppingBag size={16} />
-            View Menu
+            {isCustomer ? 'Cart' : 'View Menu'}
           </Link>
         </div>
 
@@ -87,6 +126,10 @@ export function Navbar() {
             <div className="mt-2 flex gap-3">
               {user ? (
                 <>
+                  <span className="self-center text-sm font-semibold">{user.fullName}</span>
+                  <Link to="/notifications" onClick={() => setIsOpen(false)} className="flex-1 rounded-full border border-[#D99579] px-4 py-2.5 text-center font-semibold text-[#4A2922]">
+                    Notifications{unreadCount > 0 ? ` (${unreadCount})` : ''}
+                  </Link>
                   <Link to="/profile" onClick={() => setIsOpen(false)} className="flex-1 rounded-full border border-[#D99579] px-4 py-2.5 text-center font-semibold text-[#4A2922]">
                     My profile
                   </Link>
@@ -99,14 +142,15 @@ export function Navbar() {
                   Log in
                 </Link>
               )}
-              <Link to="/menu" className="flex-1 rounded-full bg-[#963F2B] px-4 py-2.5 text-center font-semibold text-white">
-                View Menu
+              <Link to={isCustomer ? '/cart' : '/menu'} onClick={() => setIsOpen(false)} className="flex-1 rounded-full bg-[#963F2B] px-4 py-2.5 text-center font-semibold text-white">
+                {isCustomer ? 'Cart' : 'View Menu'}
               </Link>
             </div>
           </div>
         </div>
       ) : null}
       {logoutError ? <p role="alert" className="bg-red-50 px-4 py-2 text-center text-sm text-red-800">{logoutError}</p> : null}
+      {notificationError ? <p role="status" className="bg-[#FFF9F4] px-4 py-1 text-center text-xs text-[#674946]">{notificationError}</p> : null}
     </header>
   );
 }

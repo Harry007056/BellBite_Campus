@@ -21,7 +21,12 @@ export function LoginPage() {
     try {
       const user = await login({ email, password });
       const requestedPath = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
-      navigate(requestedPath ?? (user.role === 'canteen_admin' ? '/admin' : '/orders'), { replace: true });
+      const homePath = user.role === 'admin'
+        ? '/admin'
+        : user.role === 'canteen_staff'
+          ? '/staff'
+          : '/menu';
+      navigate(requestedPath ?? homePath, { replace: true });
     } catch (submitError) {
       setError(getApiErrorMessage(submitError));
     } finally {
@@ -104,12 +109,6 @@ export function LoginPage() {
                 </button>
               </div>
             </label>
-
-            <div className="flex justify-end text-sm text-[#6A4942]">
-              <Link to="/forgot-password" className="font-semibold text-[#963F2B] hover:underline">
-                Forgot password?
-              </Link>
-            </div>
 
             {error ? <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null}
             <button

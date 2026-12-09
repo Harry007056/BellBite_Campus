@@ -335,6 +335,58 @@ export const updateOrderStatus = async (req, res) => {
 
     await order.save();
 
+    const notificationMessages = {
+      confirmed: {
+        title: "Order Confirmed",
+        message: `Your order ${order.orderNumber} has been confirmed.`,
+        type: "order_confirmed",
+      },
+      preparing: {
+        title: "Order Being Prepared",
+        message: `Your order ${order.orderNumber} is being prepared.`,
+        type: "order_preparing",
+      },
+      ready: {
+        title: "Order Ready",
+        message: `Your order ${order.orderNumber} is ready for pickup.`,
+        type: "order_ready",
+      },
+      completed: {
+        title: "Order Completed",
+        message: `Your order ${order.orderNumber} has been completed.`,
+        type: "order_completed",
+      },
+      cancelled: {
+        title: "Order Cancelled",
+        message: `Your order ${order.orderNumber} has been cancelled.`,
+        type: "order_cancelled",
+      },
+    };
+
+    const notification = notificationMessages[order.orderStatus];
+    if (notification) {
+      try {
+        await sendNotification({
+          userId: order.user,
+          orderId: order._id,
+          ...notification,
+        });
+      } catch (notificationError) {
+        console.error("Notification delivery failed:", notificationError.message);
+      }
+    }
+
+    try {
+      emitOrderStatusUpdate({
+        userId: order.user,
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        orderStatus: order.orderStatus,
+      });
+    } catch (socketError) {
+      console.error("Order status event delivery failed:", socketError.message);
+    }
+
     return res.status(200).json({
       success: true,
       message: "Order status updated.",
@@ -411,60 +463,3 @@ export const cancelOrder = async (req, res) => {
     });
   }
 };
-
-
-const notificationMessages = {
-  confirmed: {
-    title: "Order Confirmed",
-    message: `Your order ${order.orderNumber} has been confirmed.`,
-    type: "order_confirmed",
-  },
-
-  preparing: {
-    title: "Order Being Prepared",
-    message: `Your order ${order.orderNumber} is being prepared.`,
-    type: "order_preparing",
-  },
-
-  ready: {
-    title: "Order Ready",
-    message: `Your order ${order.orderNumber} is ready for pickup.`,
-    type: "order_ready",
-  },
-
-  completed: {
-    title: "Order Completed",
-    message: `Your order ${order.orderNumber} has been completed.`,
-    type: "order_completed",
-  },
-
-  cancelled: {
-    title: "Order Cancelled",
-    message: `Your order ${order.orderNumber} has been cancelled.`,
-    type: "order_cancelled",
-  },
-};
-
-const notification = notificationMessages[order.orderStatus];
-
-if (notification) {
-  try {
-    await sendNotification({
-      userId: order.user,
-      orderId: order._id,
-      ...notification,
-    });
-  } catch (notificationError) {
-    console.error(
-      "Notification delivery failed:",
-      notificationError.message
-    );
-  }
-}
-
-emitOrderStatusUpdate({
-  userId: order.user,
-  orderId: order._id,
-  orderNumber: order.orderNumber,
-  orderStatus: order.orderStatus,
-});

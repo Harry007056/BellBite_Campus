@@ -1,17 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Navbar } from '../../components/layout/Navbar';
 import { apiClient, getApiErrorMessage } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 
 export function ProfilePage() {
   const user = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
-  const navigate = useNavigate();
-  const [fullName, setFullName] = useState(user?.full_name ?? '');
-  const [phoneNumber, setPhoneNumber] = useState(user?.phone_number ?? '');
+  const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [image, setImage] = useState<File | null>(null);
   const [profileMessage, setProfileMessage] = useState('');
   const [passwordMessage, setPasswordMessage] = useState('');
   const [error, setError] = useState('');
@@ -23,12 +20,29 @@ export function ProfilePage() {
     setProfileMessage('');
     setIsSaving(true);
     try {
-      const { data } = await apiClient.put('/users/me', {
-        full_name: fullName,
-        phone_number: phoneNumber
-      });
-      useAuthStore.setState({ user: data });
+      const { data } = await apiClient.put<{ user: typeof user }>('/auth/profile', { fullName });
+      if (data.user) useAuthStore.setState({ user: { ...user!, ...data.user } });
       setProfileMessage('Your profile has been updated.');
+    } catch (submitError) {
+      setError(getApiErrorMessage(submitError));
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function uploadImage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!image) return;
+    setError('');
+    setProfileMessage('');
+    setIsSaving(true);
+    try {
+      const body = new FormData();
+      body.append('profilePicture', image);
+      const { data } = await apiClient.post<{ profileImage: NonNullable<typeof user>['profileImage'] }>('/auth/profile-picture', body);
+      if (data.profileImage) useAuthStore.setState({ user: { ...user!, profileImage: data.profileImage } });
+      setImage(null);
+      setProfileMessage('Profile picture updated.');
     } catch (submitError) {
       setError(getApiErrorMessage(submitError));
     } finally {
@@ -42,15 +56,13 @@ export function ProfilePage() {
     setPasswordMessage('');
     setIsSaving(true);
     try {
-      const { data } = await apiClient.patch<{ message: string }>('/users/me/password', {
-        current_password: currentPassword,
-        new_password: newPassword
+      const { data } = await apiClient.put<{ message: string }>('/auth/password', {
+        currentPassword,
+        newPassword
       });
       setPasswordMessage(data.message);
       setCurrentPassword('');
       setNewPassword('');
-      await logout();
-      navigate('/login', { replace: true });
     } catch (submitError) {
       setError(getApiErrorMessage(submitError));
     } finally {
@@ -68,37 +80,50 @@ export function ProfilePage() {
 
         <section className="mt-8 rounded-[28px] border border-[#F0D5C8] bg-white p-6 shadow-sm sm:p-8">
           <h2 className="font-display text-2xl font-semibold">Personal details</h2>
+          <div className="mt-5 flex items-center gap-4">
+            {user?.profileImage?.url ? <img src={user.profileImage.url} alt="Profile" className="h-16 w-16 rounded-full object-cover" /> : <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#FDE7DE] text-2xl font-bold text-[#963F2B]">{user?.fullName.charAt(0)}</div>}
+            <div>
+              <p className="font-semibold">{user?.fullName}</p>
+              <p className="text-sm capitalize text-[#674946]">{user?.role.replace(/_/g, ' ')}</p>
+            </div>
+          </div>
           <form className="mt-5 space-y-5" onSubmit={updateProfile}>
             <label className="block">
               <span className="mb-2 block text-sm font-medium">Full name</span>
-              <input required minLength={2} maxLength={120} value={fullName} onChange={(event) => setFullName(event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
+              <input required minLength={3} maxLength={60} value={fullName} onChange={(event) => setFullName(event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
             </label>
-            <label className="block">
-              <span className="mb-2 block text-sm font-medium">Phone number</span>
-              <input required type="tel" minLength={7} maxLength={32} value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
-            </label>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div><p className="text-sm font-medium">Registered email</p><p className="mt-1 break-all text-sm text-[#674946]">{user?.email}</p></div>
-              <div><p className="text-sm font-medium">College ID</p><p className="mt-1 text-sm text-[#674946]">{user?.college_id}</p></div>
+            <div>
+              <p className="text-sm font-medium">Registered email</p>
+              <p className="mt-1 break-all text-sm text-[#674946]">{user?.email}</p>
             </div>
             {profileMessage ? <p role="status" className="text-sm text-green-800">{profileMessage}</p> : null}
             <button disabled={isSaving} className="rounded-full bg-[#963F2B] px-5 py-3 font-semibold text-white transition hover:bg-[#7F3424] disabled:opacity-60">
-              {isSaving ? 'Saving…' : 'Save profile'}
+              {isSaving ? 'Saving…' : 'Save name'}
+            </button>
+          </form>
+
+          <form className="mt-6 border-t border-[#F2D8CC] pt-6" onSubmit={uploadImage}>
+            <label className="block">
+              <span className="mb-2 block text-sm font-medium">Profile picture (JPG, PNG or WEBP; max 2 MB)</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setImage(event.target.files?.[0] ?? null)} className="block w-full text-sm" />
+            </label>
+            <button type="submit" disabled={!image || isSaving} className="mt-4 rounded-full border border-[#D99579] px-5 py-3 font-semibold text-[#4A2922] transition hover:bg-[#FDE7DE] disabled:opacity-50">
+              Upload picture
             </button>
           </form>
         </section>
 
         <section className="mt-6 rounded-[28px] border border-[#F0D5C8] bg-white p-6 shadow-sm sm:p-8">
           <h2 className="font-display text-2xl font-semibold">Change password</h2>
-          <p className="mt-2 text-sm leading-6 text-[#674946]">Changing your password signs out all active refresh sessions.</p>
+          <p className="mt-2 text-sm leading-6 text-[#674946]">Use a password between 8 and 72 characters.</p>
           <form className="mt-5 space-y-5" onSubmit={changePassword}>
             <label className="block">
               <span className="mb-2 block text-sm font-medium">Current password</span>
               <input required type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
             </label>
             <label className="block">
-              <span className="mb-2 block text-sm font-medium">New password (at least 12 characters)</span>
-              <input required type="password" autoComplete="new-password" minLength={12} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
+              <span className="mb-2 block text-sm font-medium">New password</span>
+              <input required type="password" autoComplete="new-password" minLength={8} maxLength={72} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 outline-none focus:border-[#963F2B]" />
             </label>
             {passwordMessage ? <p role="status" className="text-sm text-green-800">{passwordMessage}</p> : null}
             <button disabled={isSaving} className="rounded-full border border-[#D99579] px-5 py-3 font-semibold text-[#4A2922] transition hover:bg-[#FDE7DE] disabled:opacity-60">

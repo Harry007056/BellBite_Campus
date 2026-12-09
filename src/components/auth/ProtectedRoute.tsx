@@ -25,7 +25,8 @@ export function ProtectedRoute({
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to={user.role === 'canteen_admin' ? '/admin' : '/'} replace />;
+    const homePath = user.role === 'admin' ? '/admin' : user.role === 'canteen_staff' ? '/staff' : '/menu';
+    return <Navigate to={homePath} replace />;
   }
   return children;
 }
