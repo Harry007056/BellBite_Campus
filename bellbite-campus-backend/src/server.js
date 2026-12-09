@@ -1,12 +1,16 @@
 
 import "dotenv/config";
-import menuRoutes from "./routes/menuRoutes.js";
+
 import express from "express";
+import http from "http";
 import cors from "cors";
 
-import {
-  razorpayWebhook
-} from "./controllers/paymentController.js";
+import { initializeSocket } from "./config/socket.js";
+import connectDB from "./config/database.js";
+
+// Routes
+import notificationRoutes from "./routes/notificationRoutes.js";
+import menuRoutes from "./routes/menuRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
@@ -14,33 +18,19 @@ import staffRoutes from "./routes/staffRoutes.js";
 import studentRoutes from "./routes/studentRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 
-import connectDB from "./config/database.js";
+// Payment webhook
+import {
+  razorpayWebhook,
+} from "./controllers/paymentController.js";
 
 const app = express();
 
+// HTTP server for Express + Socket.IO
+const httpServer = http.createServer(app);
 
-
-// Webhook must receive the raw request body
-app.post(
-  "/api/payments/webhook",
-  express.raw({ type: "application/json" }),
-  razorpayWebhook
-);
-
-// Normal JSON parser for other APIs
-app.use(express.json());
-
-// Other routes
-app.use("/api/payments", paymentRoutes);
-
-// Middleware
-app.use(
-  express.json({
-    verify: (req, res, buf) => {
-      req.rawBody = Buffer.from(buf);
-    },
-  })
-);
+// ==========================================
+// CORS MIDDLEWARE
+// ==========================================
 
 app.use(
   cors({
@@ -49,7 +39,47 @@ app.use(
   })
 );
 
-// Health check
+// ==========================================
+// RAZORPAY WEBHOOK
+// Must be before express.json()
+// ==========================================
+
+app.post(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json" }),
+  razorpayWebhook
+);
+
+// ==========================================
+// JSON BODY PARSER
+// ==========================================
+
+app.use(
+  express.json({
+    verify: (req, res, buf) => {
+      req.rawBody = Buffer.from(buf);
+    },
+  })
+);
+
+// ==========================================
+// REQUEST DEBUGGING
+// ==========================================
+
+app.use((req, res, next) => {
+  if (req.path.includes("/register")) {
+    console.log("Content-Type:", req.headers["content-type"]);
+    console.log("Body keys:", Object.keys(req.body || {}));
+    console.log("FullName:", req.body?.fullName);
+  }
+
+  next();
+});
+
+// ==========================================
+// ROOT HEALTH CHECK
+// ==========================================
+
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -58,29 +88,30 @@ app.get("/", (req, res) => {
   });
 });
 
-// Register request debugging
-app.use((req, res, next) => {
-  if (req.path.includes("/register")) {
-    console.log("Content-Type:", req.headers["content-type"]);
-    console.log("Body keys:", Object.keys(req.body || {}));
-    console.log("FullName:", req.body?.fullName);
-  }
-  next();
-});
+// ==========================================
+// API ROUTES
+// ==========================================
 
-// API Routes
-app.use("/api/admin", adminRoutes);
-app.use("/api/staff", staffRoutes);
-app.use("/api/student", studentRoutes);
 app.use("/api/auth", authRoutes);
 
-// Menu Routes
+app.use("/api/admin", adminRoutes);
+
+app.use("/api/staff", staffRoutes);
+
+app.use("/api/student", studentRoutes);
+
 app.use("/api/menu", menuRoutes);
 
-// Cart Routes
 app.use("/api/cart", cartRoutes);
 
-// API Health
+app.use("/api/payments", paymentRoutes);
+
+app.use("/api/notifications", notificationRoutes);
+
+// ==========================================
+// API HEALTH CHECK
+// ==========================================
+
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
@@ -89,15 +120,21 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Start server after database connection
+// ==========================================
+// START SERVER
+// ==========================================
+
 const startServer = async () => {
   try {
     await connectDB();
 
+    initializeSocket(httpServer);
+
     const PORT = process.env.PORT || 5000;
 
-    app.listen(PORT, () => {
+    httpServer.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
+      console.log("Socket.IO initialized successfully");
     });
   } catch (error) {
     console.error("Server startup failed:", error.message);
