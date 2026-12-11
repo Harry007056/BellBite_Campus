@@ -63,6 +63,10 @@ app.use(
   })
 );
 
+// Security middleware
+app.use(securityHeaders);
+app.use(globalLimiter);
+
 // ==========================================
 // RAZORPAY WEBHOOK
 // Must be before express.json()
