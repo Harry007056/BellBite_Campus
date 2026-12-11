@@ -10,7 +10,8 @@ type PaymentOrderResponse = {
 };
 
 type RazorpayResult = {
-  razorpay_order_id: string;
+  razorpay_order_id?: string;
+  razorpay_subscription_id?: string;
   razorpay_payment_id: string;
   razorpay_signature: string;
 };
@@ -21,7 +22,8 @@ type RazorpayOptions = {
   currency: string;
   name: string;
   description: string;
-  order_id: string;
+  order_id?: string;
+  subscription_id?: string;
   prefill: { name: string; email: string };
   handler: (result: RazorpayResult) => void;
   modal: { ondismiss: () => void };

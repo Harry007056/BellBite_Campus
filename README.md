@@ -9,7 +9,9 @@ BellBite Campus is a campus canteen ordering application. This repository contai
    - `MONGO_URI`
    - `JWT_SECRET`
    - `CLIENT_URL` (for example `http://localhost:5173`)
+   - SMTP settings for password recovery: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, and optionally `SMTP_SECURE` (`true` or `false`; defaults to secure for port `465`)
    - Razorpay credentials (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`) for online payments
+   - Optional `PRICING_PLANS_JSON` to configure subscription plans and monthly INR prices
    - Cloudinary credentials for menu and profile images
 2. Install and start the backend:
 
@@ -28,16 +30,17 @@ BellBite Campus is a campus canteen ordering application. This repository contai
 
 The frontend uses `http://localhost:5000/api` by default. Override the API base with `VITE_API_BASE_URL` and the Socket.IO origin with `VITE_SOCKET_URL` in a root `.env.local` file. The API CORS origin must match `CLIENT_URL`.
 
+Use HTTPS in production. Student accounts require a College ID; Admin and Canteen Staff accounts must be created through their respective authenticated workflows.
+
 ## Implemented workflows
 
-- Public registration is for students and faculty. Admins create canteen staff and admin accounts from the admin dashboard.
+- Public registration is for students, faculty, and admins. Student accounts require a College ID. Canteen Staff accounts can only be created by an authenticated Admin.
 - JWTs are held in tab-scoped `sessionStorage`; logout clears the local token because the API does not expose a token-revocation endpoint.
+- Forgot password sends a single-use reset link that expires after 15 minutes. Configure SMTP and `CLIENT_URL` in the backend environment to enable email delivery; resetting a password invalidates existing sessions.
 - Menu browsing, category/search filters, cart quantity updates, ordering, order cancellation, and order history use the live REST API.
 - Checkout supports pay-at-pickup and Razorpay online payment, including server-side payment verification.
 - Canteen staff and admins can process orders and manage menu availability; admins also have sales analytics, menu removal, and staff-account management.
 - Order status and notifications use the backend Socket.IO events, with order status polling as a fallback.
-
-The current backend does not expose forgot/reset-password or user-directory endpoints, so these unsupported workflows are not included.
 
 ## Validation
 

@@ -19,6 +19,7 @@ import {
   updateOrderStatusSchema,
   cancelOrderSchema
 } from "../validators/orderValidator.js";
+import { requireSubscription } from "../middleware/subscription.middleware.js";
 
 const router = express.Router();
 
@@ -56,6 +57,7 @@ router.get(
 router.patch(
   "/:id/status",
   authorizeRoles("canteen_staff", "admin"),
+  requireSubscription("order_management"),
   validate(updateOrderStatusSchema),
   updateOrderStatus
 );

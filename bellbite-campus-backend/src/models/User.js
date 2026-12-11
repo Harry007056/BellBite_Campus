@@ -25,6 +25,33 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
+    collegeId: {
+      type: String,
+      trim: true,
+      select: false,
+    },
+
+    canteenId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Canteen",
+      default: null,
+    },
+
+    passwordChangedAt: {
+      type: Date,
+      select: false,
+    },
+
+    passwordResetTokenHash: {
+      type: String,
+      select: false,
+    },
+
+    passwordResetExpiresAt: {
+      type: Date,
+      select: false,
+    },
+
     role: {
       type: String,
       enum: ["student", "faculty", "canteen_staff", "admin"],
@@ -49,6 +76,8 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+userSchema.index({ collegeId: 1 }, { unique: true, sparse: true });
 
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;

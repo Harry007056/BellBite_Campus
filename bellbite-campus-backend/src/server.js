@@ -27,6 +27,9 @@ import adminRoutes from "./routes/adminRoutes.js";
 import staffRoutes from "./routes/staffRoutes.js";
 import studentRoutes from "./routes/studentRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
+import subscriptionRoutes from "./routes/subscriptionRoutes.js";
+import { ensurePricingPlans } from "./controllers/subscriptionController.js";
+import { expireSubscriptions } from "./services/subscriptionService.js";
 
 // Payment webhook
 import {
@@ -69,6 +72,12 @@ app.post(
   "/api/payments/webhook",
   express.raw({ type: "application/json" }),
   razorpayWebhook
+);
+
+app.post(
+  "/api/subscriptions/webhook",
+  express.raw({ type: "application/json" }),
+  (req, res, next) => import("./controllers/subscriptionController.js").then(({ subscriptionWebhook }) => subscriptionWebhook(req, res, next)).catch(next)
 );
 
 // ==========================================
@@ -128,6 +137,7 @@ app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
 
 app.use("/api/payments", paymentRoutes);
+app.use("/api/subscriptions", subscriptionRoutes);
 
 app.use("/api/notifications", notificationRoutes);
 
@@ -146,6 +156,13 @@ app.use(errorHandler);
 const startServer = async () => {
   try {
     await connectDB();
+    await ensurePricingPlans();
+    await expireSubscriptions();
+    setInterval(() => {
+      void expireSubscriptions().catch((error) => {
+        console.error("Subscription expiry update failed:", error);
+      });
+    }, 60 * 60 * 1000);
 
     initializeSocket(httpServer);
 

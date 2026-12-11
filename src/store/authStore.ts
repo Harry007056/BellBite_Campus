@@ -13,11 +13,15 @@ export type User = {
   profileImage?: { url: string | null; publicId: string | null };
 };
 
-type Credentials = { email: string; password: string };
-type Registration = Credentials & {
+type Credentials = { email: string; password: string; role?: UserRole };
+type Registration = {
   fullName: string;
-  role: 'student' | 'faculty';
-};
+  email: string;
+  password: string;
+} & (
+  | { role: 'student'; collegeId: string }
+  | { role: 'faculty' }
+);
 
 type AuthResponse = {
   token: string;

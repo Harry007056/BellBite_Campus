@@ -17,6 +17,13 @@ type Dashboard = {
   totalStaff: number;
 };
 
+type StaffDashboard = {
+  openOrders: number;
+  awaitingConfirmation: number;
+  readyOrders: number;
+  activeMenuItems: number;
+};
+
 type SalesDay = { date: string; revenue: number; orders: number };
 type NewMenuItem = {
   name: string;
@@ -44,6 +51,7 @@ export function AdminPage() {
   const user = useAuthStore((state) => state.user);
   const isAdmin = user?.role === 'admin';
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [staffDashboard, setStaffDashboard] = useState<StaffDashboard | null>(null);
   const [sales, setSales] = useState<SalesDay[]>([]);
   const [salesDays, setSalesDays] = useState(7);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -87,6 +95,9 @@ export function AdminPage() {
       if (isAdmin) {
         const { data } = await apiClient.get<{ dashboard?: Dashboard; message?: string }>('/admin/dashboard');
         setDashboard(data.dashboard ?? null);
+      } else {
+        const { data } = await apiClient.get<{ dashboard: StaffDashboard }>('/staff/dashboard');
+        setStaffDashboard(data.dashboard);
       }
     } catch (requestError) {
       setError(getApiErrorMessage(requestError));
@@ -240,13 +251,18 @@ export function AdminPage() {
             <h2 className="font-display text-2xl font-semibold">Overview</h2>
             {isLoading ? <p className="mt-4">Loading dashboard…</p> : null}
             {dashboard ? (
-              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 {[
                   ['Orders today', dashboard.todayOrders],
+                  ['All orders', dashboard.totalOrders],
                   ['Awaiting confirmation', dashboard.pendingOrders],
                   ['Completed orders', dashboard.completedOrders],
                   ['Revenue today', `₹${dashboard.todayRevenue}`],
-                  ['Active menu items', dashboard.activeMenuItems]
+                  ['Total paid revenue', `₹${dashboard.totalRevenue}`],
+                  ['Active menu items', dashboard.activeMenuItems],
+                  ['Average menu price', `₹${menu.length ? (menu.reduce((total, item) => total + item.price, 0) / menu.length).toLocaleString('en-IN', { maximumFractionDigits: 2, minimumFractionDigits: 2 }) : '0.00'}`],
+                  ['Customers', dashboard.totalUsers],
+                  ['Canteen staff', dashboard.totalStaff]
                 ].map(([label, value]) => (
                   <article key={label} className="rounded-2xl border border-[#F0D5C8] bg-white p-5 shadow-sm">
                     <p className="text-sm text-[#674946]">{label}</p>
@@ -255,6 +271,27 @@ export function AdminPage() {
                 ))}
               </div>
             ) : !isLoading && !error ? <p className="mt-4 text-sm text-[#674946]">Dashboard statistics are not available in the API response.</p> : null}
+          </section>
+        ) : null}
+        {!isAdmin ? (
+          <section className="mt-8">
+            <h2 className="font-display text-2xl font-semibold">Staff overview</h2>
+            {isLoading ? <p className="mt-4">Loading dashboard…</p> : null}
+            {staffDashboard ? (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  ['Open orders', staffDashboard.openOrders],
+                  ['Awaiting confirmation', staffDashboard.awaitingConfirmation],
+                  ['Ready for pickup', staffDashboard.readyOrders],
+                  ['Active menu items', staffDashboard.activeMenuItems]
+                ].map(([label, value]) => (
+                  <article key={label} className="rounded-2xl border border-[#F0D5C8] bg-white p-5 shadow-sm">
+                    <p className="text-sm text-[#674946]">{label}</p>
+                    <p className="mt-2 text-2xl font-bold text-[#963F2B]">{value}</p>
+                  </article>
+                ))}
+              </div>
+            ) : !isLoading && !error ? <p className="mt-4 text-sm text-[#674946]">Staff dashboard statistics are not available.</p> : null}
           </section>
         ) : null}
 

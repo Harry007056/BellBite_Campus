@@ -20,12 +20,19 @@ export const protect = async (req, res, next) => {
       audience: "bellbite-campus-users",
     });
 
-    const user = await User.findById(decoded.id);
+    const user = await User.findById(decoded.id).select("+passwordChangedAt");
 
     if (!user || !user.isActive) {
       return res.status(401).json({
         success: false,
         message: "Account not found or inactive.",
+      });
+    }
+
+    if (user.passwordChangedAt && decoded.iat < user.passwordChangedAt.getTime() / 1000) {
+      return res.status(401).json({
+        success: false,
+        message: "Password changed. Please log in again.",
       });
     }
 

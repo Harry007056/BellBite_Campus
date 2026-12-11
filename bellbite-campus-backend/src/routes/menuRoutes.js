@@ -21,6 +21,7 @@ import {
   updateMenuSchema,
   availabilitySchema
 } from "../validators/menuValidator.js";
+import { requireSubscription } from "../middleware/subscription.middleware.js";
 
 const router = express.Router();
 
@@ -33,6 +34,7 @@ router.post(
   "/",
   protect,
   authorizeRoles("canteen_staff", "admin"),
+  requireSubscription("menu_management"),
   validate(createMenuSchema),
   createMenu
 );
@@ -41,6 +43,7 @@ router.patch(
   "/:id",
   protect,
   authorizeRoles("canteen_staff", "admin"),
+  requireSubscription("menu_management"),
   validate(updateMenuSchema),
   updateMenu
 );
@@ -50,6 +53,7 @@ router.patch(
   "/:id/availability",
   protect,
   authorizeRoles("canteen_staff", "admin"),
+  requireSubscription("menu_management"),
   validate(availabilitySchema),
   updateAvailability
 );
@@ -59,6 +63,7 @@ router.patch(
   "/:id/image",
   protect,
   authorizeRoles("canteen_staff", "admin"),
+  requireSubscription("menu_management"),
   upload.single("image"),
   uploadMenuImage
 );
@@ -68,6 +73,7 @@ router.delete(
   "/:id",
   protect,
   authorizeRoles("admin"),
+  requireSubscription("menu_management"),
   deleteMenu
 );
 

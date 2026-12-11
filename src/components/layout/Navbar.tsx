@@ -19,6 +19,7 @@ export function Navbar() {
   const navLinks = [
     { label: 'Home', to: '/' },
     { label: 'Menu', to: '/menu' },
+    { label: 'Pricing', to: '/pricing' },
     ...(isCustomer ? [{ label: 'Orders', to: '/orders' }] : []),
     ...(isOperations ? [{ label: 'Operations', to: user?.role === 'admin' ? '/admin' : '/staff' }] : []),
     { label: 'How It Works', to: '/#how-it-works' },
@@ -67,14 +68,8 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-50 border-b border-[#F0D5C8] bg-[#FFF3E7]/90 backdrop-blur-lg">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-        <Link to="/" className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#963F2B] text-xl shadow-md shadow-[#963F2B]/20">
-            🐾
-          </div>
-          <div>
-            <p className="font-display text-xl font-semibold text-[#4A2922]">BellBite</p>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#C96C4B]">Campus</p>
-          </div>
+        <Link to="/" aria-label="BellBite Campus home" className="flex shrink-0 items-center">
+          <img src="/bellbite-campus-logo.png" alt="BellBite Campus" className="h-10 w-32 object-contain sm:w-36" />
         </Link>
 
         <nav className="hidden items-center gap-8 md:flex">
@@ -94,6 +89,7 @@ export function Navbar() {
                 {unreadCount > 0 ? <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[#963F2B] px-1 text-center text-xs font-bold text-white">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
               </Link>
               <Link to="/profile" className="rounded-full border border-[#D99579] px-4 py-2 text-sm font-semibold text-[#4A2922] transition-colors hover:bg-[#FDE7DE]">My profile</Link>
+              <Link to="/subscription" className="rounded-full border border-[#D99579] px-4 py-2 text-sm font-semibold text-[#4A2922] transition-colors hover:bg-[#FDE7DE]">Subscription</Link>
               <button type="button" onClick={() => void handleLogout()} className="rounded-full border border-[#D99579] px-4 py-2 text-sm font-semibold text-[#4A2922] transition-colors hover:bg-[#FDE7DE]">Log out</button>
             </>
           ) : (
@@ -132,6 +128,9 @@ export function Navbar() {
                   </Link>
                   <Link to="/profile" onClick={() => setIsOpen(false)} className="flex-1 rounded-full border border-[#D99579] px-4 py-2.5 text-center font-semibold text-[#4A2922]">
                     My profile
+                  </Link>
+                  <Link to="/subscription" onClick={() => setIsOpen(false)} className="flex-1 rounded-full border border-[#D99579] px-4 py-2.5 text-center font-semibold text-[#4A2922]">
+                    Subscription
                   </Link>
                   <button type="button" onClick={() => void handleLogout()} className="flex-1 rounded-full border border-[#D99579] px-4 py-2.5 font-semibold text-[#4A2922]">
                     Log out

@@ -1,9 +1,19 @@
 
 import User from "../models/User.js";
+import Canteen from "../models/Canteen.js";
+import { createHash, randomBytes } from "crypto";
 
-import { registerSchema, loginSchema, createStaffAdminSchema } from "../validators/authValidator.js";
+import {
+  registerSchema,
+  registerAdminSchema,
+  loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  createStaffAdminSchema,
+} from "../validators/authValidator.js";
 import generateToken from "../utils/generateToken.js";
 import cloudinary from "../config/cloudinary.js";
+import { getEmailTransporter, sendPasswordResetEmail } from "../config/email.js";
 
 // ==========================================
 // 1. REGISTER USER
@@ -20,7 +30,7 @@ export const registerUser = async (req, res) => {
       });
     }
 
-    const { fullName, email, password, role } = validation.data;
+    const { fullName, email, password, role, collegeId } = validation.data;
 
     const existingUser = await User.findOne({ email });
 
@@ -31,10 +41,18 @@ export const registerUser = async (req, res) => {
       });
     }
 
+    if (role === "student" && await User.exists({ collegeId, role: "student" })) {
+      return res.status(409).json({
+        success: false,
+        message: "This College ID is already registered.",
+      });
+    }
+
     const user = await User.create({
       fullName,
       email,
       password,
+      ...(role === "student" ? { collegeId } : {}),
       role,
     });
 
@@ -62,6 +80,68 @@ export const registerUser = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: error.message,
+    });
+  }
+};
+
+export const registerAdmin = async (req, res) => {
+  try {
+    const validation = registerAdminSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide valid Admin account details.",
+        errors: validation.error.flatten().fieldErrors,
+      });
+    }
+
+    const { fullName, email, password } = validation.data;
+
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: "Email already registered.",
+      });
+    }
+
+    let user;
+    try {
+      user = await User.create({
+        fullName,
+        email,
+        password,
+        role: "admin",
+      });
+    } catch (creationError) {
+      if (creationError.code === 11000) {
+        return res.status(409).json({
+          success: false,
+          message: "Email already registered.",
+        });
+      }
+      throw creationError;
+    }
+
+    const token = generateToken(user);
+
+    return res.status(201).json({
+      success: true,
+      message: "Admin account created successfully.",
+      token,
+      user: {
+        id: user._id,
+        fullName: user.fullName,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    console.error("Admin registration error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to register Admin account.",
     });
   }
 };
@@ -101,11 +181,24 @@ export const createStaffAdmin = async (req, res) => {
       });
     }
 
+    let canteenId = null;
+    if (role === "canteen_staff") {
+      let canteen = await Canteen.findOne({ owner: req.user.id });
+      if (!canteen) {
+        canteen = await Canteen.create({
+          name: "BellBite Canteen",
+          owner: req.user.id,
+        });
+      }
+      canteenId = canteen._id;
+    }
+
     const user = await User.create({
       fullName,
       email,
       password,
       role,
+      ...(canteenId ? { canteenId } : {}),
     });
 
     return res.status(201).json({
@@ -152,7 +245,7 @@ export const loginUser = async (req, res) => {
       });
     }
 
-    const { email, password } = validation.data;
+    const { email, password, role } = validation.data;
 
     const user = await User.findOne({ email }).select("+password");
 
@@ -167,6 +260,13 @@ export const loginUser = async (req, res) => {
       return res.status(403).json({
         success: false,
         message: "Your account is inactive",
+      });
+    }
+
+    if (role && user.role !== role) {
+      return res.status(403).json({
+        success: false,
+        message: "This account does not have the selected role.",
       });
     }
 
@@ -187,6 +287,99 @@ export const loginUser = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: error.message,
+    });
+  }
+};
+
+export const forgotPassword = async (req, res) => {
+  try {
+    const validation = forgotPasswordSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address.",
+      });
+    }
+
+    const mailer = getEmailTransporter();
+    const user = await User.findOne({ email: validation.data.email });
+
+    if (user) {
+      const token = randomBytes(32).toString("hex");
+      user.passwordResetTokenHash = createHash("sha256").update(token).digest("hex");
+      user.passwordResetExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+      await user.save();
+
+      try {
+        await sendPasswordResetEmail(user.email, token, mailer);
+      } catch (emailError) {
+        console.error("Password reset email delivery failed:", emailError);
+        user.passwordResetTokenHash = undefined;
+        user.passwordResetExpiresAt = undefined;
+        await user.save();
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "If an account exists for that email, password reset instructions will be sent.",
+    });
+  } catch (error) {
+    console.error("Forgot password error:", error);
+
+    return res.status(503).json({
+      success: false,
+      message: "Password reset is temporarily unavailable. Please try again later.",
+    });
+  }
+};
+
+export const resetPassword = async (req, res) => {
+  try {
+    const validation = resetPasswordSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "The reset link is invalid or expired.",
+      });
+    }
+
+    const tokenHash = createHash("sha256").update(validation.data.token).digest("hex");
+    const user = await User.findOneAndUpdate({
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpiresAt: { $gt: new Date() },
+    }, {
+      $unset: {
+        passwordResetTokenHash: 1,
+        passwordResetExpiresAt: 1,
+      },
+    }, {
+      new: true,
+    }).select("+password");
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "The reset link is invalid or expired.",
+      });
+    }
+
+    user.password = validation.data.password;
+    user.passwordChangedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset successfully. You can now log in with your new password.",
+    });
+  } catch (error) {
+    console.error("Reset password error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to reset password. Please try again.",
     });
   }
 };
@@ -313,6 +506,7 @@ export const changePassword = async (req, res) => {
 
     // User model pre-save hook automatically hashes this password.
     user.password = newPassword;
+    user.passwordChangedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
     await user.save();
 
     return res.status(200).json({

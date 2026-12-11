@@ -2,24 +2,33 @@ import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../../services/api';
-import { useAuthStore } from '../../store/authStore';
+import { useAuthStore, type UserRole } from '../../store/authStore';
+
+const roles: { value: UserRole; label: string }[] = [
+  { value: 'student', label: 'Student' },
+  { value: 'faculty', label: 'Faculty' },
+  { value: 'canteen_staff', label: 'Canteen staff' },
+  { value: 'admin', label: 'Admin' }
+];
 
 export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState<UserRole>('student');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const login = useAuthStore((state) => state.login);
   const navigate = useNavigate();
   const location = useLocation();
+  const passwordReset = (location.state as { passwordReset?: boolean } | null)?.passwordReset;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
     setIsSubmitting(true);
     try {
-      const user = await login({ email, password });
+      const user = await login({ email, password, role });
       const requestedPath = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
       const homePath = user.role === 'admin'
         ? '/admin'
@@ -39,13 +48,7 @@ export function LoginPage() {
       <div className="grid w-full max-w-5xl overflow-hidden rounded-[32px] border border-[#F0D5C8] bg-white shadow-[0_28px_70px_rgba(74,41,34,0.08)] lg:grid-cols-2">
         <div className="hidden bg-[#4A2922] p-8 text-white lg:flex lg:flex-col lg:justify-between">
           <div>
-            <div className="mb-6 flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#963F2B] text-2xl">🐾</div>
-              <div>
-                <p className="font-display text-2xl font-semibold">BellBite</p>
-                <p className="text-xs uppercase tracking-[0.2em] text-[#F5C2A8]">Campus</p>
-              </div>
-            </div>
+            <img src="/bellbite-campus-logo.png" alt="BellBite Campus" className="mb-6 h-20 w-44 rounded-lg object-contain" />
 
             <h1 className="font-display text-4xl font-semibold leading-tight">Welcome back to campus dining.</h1>
             <p className="mt-5 max-w-sm text-base leading-7 text-[#F0D7CE]">
@@ -86,6 +89,17 @@ export function LoginPage() {
             </label>
 
             <label className="block">
+              <span className="mb-2 block text-sm font-medium text-[#4A2922]">Account type</span>
+              <select
+                value={role}
+                onChange={(event) => setRole(event.target.value as UserRole)}
+                className="w-full rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3 text-[#4A2922] outline-none focus:border-[#963F2B]"
+              >
+                {roles.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+
+            <label className="block">
               <span className="mb-2 block text-sm font-medium text-[#4A2922]">Password</span>
               <div className="flex items-center gap-3 rounded-2xl border border-[#E8CBB8] bg-[#FFF7F5] px-4 py-3">
                 <LockKeyhole size={18} className="text-[#963F2B]" />
@@ -110,6 +124,17 @@ export function LoginPage() {
               </div>
             </label>
 
+            <div className="-mt-2 text-right">
+              <Link to="/forgot-password" state={{ email }} className="text-sm font-semibold text-[#963F2B] hover:underline">
+                Forgot password?
+              </Link>
+            </div>
+
+            {passwordReset ? (
+              <p role="status" className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-900">
+                Password reset successfully. Log in with your new password.
+              </p>
+            ) : null}
             {error ? <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null}
             <button
               type="submit"
