@@ -124,7 +124,7 @@ export function CartPage() {
               <div className="space-y-4">
                 {cart.items.map((item) => (
                   <article key={item._id} className="flex flex-col gap-4 rounded-2xl bg-[#FFF9F4] p-4 sm:flex-row sm:items-center">
-                    <img src={item.menuItem.image?.url || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80'} alt="" className="h-24 w-full rounded-xl object-cover sm:w-28" />
+                    <img src={item.menuItem.image?.url || 'https://images.unsplash.com/photo-1788602564560-9bcbf0f9acb6?auto=format&fit=crop&w=300&q=80'} alt="" className="h-24 w-full rounded-xl object-cover sm:w-28" />
                     <div className="min-w-0 flex-1">
                       <h2 className="font-semibold">{item.menuItem.name}</h2>
                       <p className="mt-1 text-sm text-[#674946]">₹{item.menuItem.price} each</p>

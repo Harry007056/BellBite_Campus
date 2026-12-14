@@ -40,7 +40,7 @@ export function FoodCard({ food }: FoodCardProps) {
     <article className="overflow-hidden rounded-[28px] border border-[#F2D8CC] bg-white shadow-[0_20px_40px_rgba(86,46,34,0.08)] transition-transform duration-200 hover:-translate-y-1">
       <div className="relative">
         <img
-          src={food.image?.url || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80'}
+          src={food.image?.url || 'https://images.unsplash.com/photo-1788602564560-9bcbf0f9acb6?auto=format&fit=crop&w=900&q=80'}
           alt={food.name}
           className="h-52 w-full object-cover"
         />

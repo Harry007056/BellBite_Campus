@@ -75,8 +75,8 @@ export function HomePage() {
 
               <div className="relative overflow-hidden rounded-[30px] border border-[#F1D3C0] bg-white p-5 shadow-[0_40px_80px_rgba(74,41,34,0.12)]">
                 <img
-                  src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=1200&q=80"
-                  alt="Fresh campus food"
+                  src="https://images.unsplash.com/photo-1781243680771-1fea4521e196?auto=format&fit=crop&w=1200&q=80"
+                  alt="Pani puri, a popular Indian street food"
                   className="h-[520px] w-full rounded-[24px] object-cover"
                 />
                 <div className="absolute left-10 top-10 rounded-full bg-white/90 px-4 py-2 text-sm font-semibold text-[#963F2B] shadow-lg">

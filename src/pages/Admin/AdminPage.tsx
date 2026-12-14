@@ -372,7 +372,7 @@ export function AdminPage() {
             <div className="mt-5 divide-y divide-[#F2D8CC]">
               {menu.map((item) => (
                 <article key={item._id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
-                  <img src={item.image?.url || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80'} alt="" className="h-16 w-16 rounded-xl object-cover" />
+                  <img src={item.image?.url || 'https://images.unsplash.com/photo-1788602564560-9bcbf0f9acb6?auto=format&fit=crop&w=300&q=80'} alt="" className="h-16 w-16 rounded-xl object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{item.name}</p>
                     <p className="text-sm capitalize text-[#674946]">{item.category} · ₹{item.price} · {item.preparationTime} min</p>
