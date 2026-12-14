@@ -102,7 +102,12 @@ export const registerUser = async (req, res) => {
 };
 
 export const registerAdmin = async (req, res) => {
+  let reservedId = null;
+  let previousOwnerId = null;
+  let previousReservedUntil = null;
+
   try {
+    // 1. Validate request body
     const validation = registerAdminSchema.safeParse(req.body);
 
     if (!validation.success) {
@@ -113,41 +118,86 @@ export const registerAdmin = async (req, res) => {
       });
     }
 
-    const { fullName, email, password } = validation.data;
+    const { fullName, password } = validation.data;
 
-    const activeAdmin = await User.findOne({ role: "admin", isActive: true }).select("_id");
+    // 2. Normalize email
+    const email = validation.data.email.trim().toLowerCase();
+
+    console.log("========== ADMIN REGISTRATION ==========");
+    console.log("Email:", email);
+    console.log("Database:", mongoose.connection.name);
+
+    // 3. Check whether an active admin already exists
+    const activeAdmin = await User.findOne({
+      role: "admin",
+      isActive: true,
+    }).select("_id email");
+
     if (activeAdmin) {
       return res.status(409).json({
         success: false,
-        message: "An active Admin account already exists. Admin registration is available after it is deactivated or deleted.",
+        message: "An active Admin account already exists.",
       });
     }
 
-    const existingUser = await User.findOne({ email });
+    // 4. Check duplicate email
+    const existingUser = await User.findOne({
+      email: email,
+    }).select("_id email role isActive");
+
+    console.log("Existing user:", existingUser);
+
     if (existingUser) {
       return res.status(409).json({
         success: false,
         message: "Email already registered.",
+        existingRole: existingUser.role,
       });
     }
 
+    // 5. Initialize admin registration slot
     await AdminRegistrationSlot.updateOne(
       { _id: "primary-admin" },
-      { $setOnInsert: { ownerId: null, reservedUntil: null } },
+      {
+        $setOnInsert: {
+          ownerId: null,
+          reservedUntil: null,
+        },
+      },
       { upsert: true }
     );
 
-    const slot = await AdminRegistrationSlot.findById("primary-admin");
+    const slot = await AdminRegistrationSlot.findById(
+      "primary-admin"
+    );
+
+    if (!slot) {
+      throw new Error("Unable to initialize admin registration slot.");
+    }
+
     const now = new Date();
-    if (slot.ownerId && slot.reservedUntil && slot.reservedUntil > now) {
+
+    previousOwnerId = slot.ownerId || null;
+    previousReservedUntil = slot.reservedUntil || null;
+
+    // 6. Check existing reservation
+    if (
+      slot.ownerId &&
+      slot.reservedUntil &&
+      slot.reservedUntil > now
+    ) {
       return res.status(409).json({
         success: false,
         message: "Admin registration is currently in progress. Please try again shortly.",
       });
     }
 
+    // 7. Check current slot owner
     if (slot.ownerId) {
-      const currentOwner = await User.findById(slot.ownerId).select("role isActive");
+      const currentOwner = await User.findById(
+        slot.ownerId
+      ).select("role isActive");
+
       if (currentOwner?.role === "admin" && currentOwner.isActive) {
         return res.status(409).json({
           success: false,
@@ -156,29 +206,36 @@ export const registerAdmin = async (req, res) => {
       }
     }
 
-    const reservedId = new mongoose.Types.ObjectId();
-    const slotFilter = {
-      _id: "primary-admin",
-      ownerId: slot.ownerId || null,
-      ...(slot.reservedUntil ? { reservedUntil: slot.reservedUntil } : {}),
-    };
+    // 8. Reserve admin registration
+    reservedId = new mongoose.Types.ObjectId();
+
     const reservation = await AdminRegistrationSlot.findOneAndUpdate(
-      slotFilter,
+      {
+        _id: "primary-admin",
+        ownerId: previousOwnerId,
+        reservedUntil: previousReservedUntil,
+      },
       {
         $set: {
           ownerId: reservedId,
-          reservedUntil: new Date(now.getTime() + 5 * 60 * 1000),
+          reservedUntil: new Date(
+            now.getTime() + 5 * 60 * 1000
+          ),
         },
       },
       { new: true }
     );
+
     if (!reservation) {
+      reservedId = null;
+
       return res.status(409).json({
         success: false,
         message: "Admin registration is currently in progress. Please try again shortly.",
       });
     }
 
+    // 9. Create admin account
     try {
       const user = await User.create({
         _id: reservedId,
@@ -188,11 +245,22 @@ export const registerAdmin = async (req, res) => {
         role: "admin",
       });
 
+      // 10. Release reservation after successful registration
       await AdminRegistrationSlot.updateOne(
-        { _id: "primary-admin", ownerId: reservedId },
-        { $set: { reservedUntil: null } }
+        {
+          _id: "primary-admin",
+          ownerId: reservedId,
+        },
+        {
+          $set: {
+            reservedUntil: null,
+          },
+        }
       );
 
+      console.log("Admin registered successfully:", user.email);
+
+      // 11. Generate authentication token
       const token = generateToken(user);
 
       return res.status(201).json({
@@ -206,27 +274,63 @@ export const registerAdmin = async (req, res) => {
           role: user.role,
         },
       });
+
     } catch (creationError) {
+      // 12. Restore registration slot
       await AdminRegistrationSlot.updateOne(
-        { _id: "primary-admin", ownerId: reservedId },
-        { $set: { ownerId: slot.ownerId || null, reservedUntil: slot.reservedUntil || null } }
+        {
+          _id: "primary-admin",
+          ownerId: reservedId,
+        },
+        {
+          $set: {
+            ownerId: previousOwnerId,
+            reservedUntil: previousReservedUntil,
+          },
+        }
       );
+
+      // 13. Identify duplicate database field
       if (creationError.code === 11000) {
+        const duplicateFields = Object.keys(
+          creationError.keyPattern ||
+          creationError.keyValue ||
+          {}
+        );
+
+        console.error("Duplicate database key:", {
+          fields: duplicateFields,
+          values: creationError.keyValue,
+        });
+
+        if (duplicateFields.includes("email")) {
+          return res.status(409).json({
+            success: false,
+            message: "Email already registered.",
+          });
+        }
+
         return res.status(409).json({
           success: false,
-          message: "Email already registered.",
+          message: "Duplicate database value.",
+          duplicateFields,
         });
       }
+
       throw creationError;
     }
+
   } catch (error) {
     console.error("Admin registration error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to register Admin account.",
+      error: error.message,
     });
   }
 };
+
 
 export const getAdminRegistrationAvailability = async (req, res) => {
   try {
