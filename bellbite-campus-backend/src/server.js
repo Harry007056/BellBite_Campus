@@ -42,8 +42,20 @@ const allowedOrigins = [
   "https://bell-bite-campus.vercel.app",
   process.env.CLIENT_URL?.replace(/\/$/, ""),
 ].filter(Boolean);
+
 console.log("Allowed CORS Origins:", allowedOrigins);
 
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+
+  // Allow the production frontend
+  if (allowedOrigins.includes(origin)) return true;
+
+  // Allow preview deployments of this Vercel project
+  return /^https:\/\/bell-bite-campus-[a-z0-9]+-harry007056s-projects\.vercel\.app$/.test(
+    origin
+  );
+};
 // HTTP server for Express + Socket.IO
 const httpServer = http.createServer(app);
 
@@ -54,7 +66,7 @@ const httpServer = http.createServer(app);
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (isAllowedOrigin(origin)) {
         return callback(null, true);
       }
 
@@ -67,13 +79,13 @@ app.use(
       "PUT",
       "PATCH",
       "DELETE",
-      "OPTIONS"
+      "OPTIONS",
     ],
     allowedHeaders: [
       "Content-Type",
-      "Authorization"
+      "Authorization",
     ],
-    credentials: true
+    credentials: true,
   })
 );
 
