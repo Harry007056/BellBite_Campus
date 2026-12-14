@@ -28,7 +28,7 @@ BellBite Campus is a campus canteen ordering application. This repository contai
    npm run dev
    ```
 
-The frontend uses `http://localhost:5000/api` by default. Override the API base with `VITE_API_BASE_URL` and the Socket.IO origin with `VITE_SOCKET_URL` in a root `.env.local` file. The API CORS origin must match `CLIENT_URL`.
+Locally, the frontend uses `http://localhost:5000/api` by default. Production builds use `https://bellbite-campus.onrender.com/api`; configure `VITE_API_BASE_URL` and `VITE_SOCKET_URL` in the deployment environment if your backend uses a different URL. For local overrides, set these values in a root `.env.local` file. The API CORS origin must match `CLIENT_URL`.
 
 Use HTTPS in production. Student accounts require a unique College ID. Exactly one active Admin account is allowed: public Admin registration is available only when no active Admin exists, such as after the current Admin is deactivated or deleted. Staff accounts are created by the active Admin.
 
