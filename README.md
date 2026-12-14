@@ -30,11 +30,11 @@ BellBite Campus is a campus canteen ordering application. This repository contai
 
 The frontend uses `http://localhost:5000/api` by default. Override the API base with `VITE_API_BASE_URL` and the Socket.IO origin with `VITE_SOCKET_URL` in a root `.env.local` file. The API CORS origin must match `CLIENT_URL`.
 
-Use HTTPS in production. Student accounts require a College ID; Admin and Canteen Staff accounts must be created through their respective authenticated workflows.
+Use HTTPS in production. Student accounts require a unique College ID. Exactly one active Admin account is allowed: public Admin registration is available only when no active Admin exists, such as after the current Admin is deactivated or deleted. Staff accounts are created by the active Admin.
 
 ## Implemented workflows
 
-- Public registration is for students, faculty, and admins. Student accounts require a College ID. Canteen Staff accounts can only be created by an authenticated Admin.
+- Public registration is for students and faculty. A single Admin can register only when no active Admin account exists. Student accounts require a unique College ID. Canteen Staff accounts can only be created by an authenticated Admin.
 - JWTs are held in tab-scoped `sessionStorage`; logout clears the local token because the API does not expose a token-revocation endpoint.
 - Forgot password sends a single-use reset link that expires after 15 minutes. Configure SMTP and `CLIENT_URL` in the backend environment to enable email delivery; resetting a password invalidates existing sessions.
 - Menu browsing, category/search filters, cart quantity updates, ordering, order cancellation, and order history use the live REST API.

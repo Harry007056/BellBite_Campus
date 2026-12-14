@@ -1,6 +1,8 @@
 
 import User from "../models/User.js";
 import Canteen from "../models/Canteen.js";
+import mongoose from "mongoose";
+import AdminRegistrationSlot from "../models/AdminRegistrationSlot.js";
 import { createHash, randomBytes } from "crypto";
 
 import {
@@ -71,6 +73,21 @@ export const registerUser = async (req, res) => {
     });
   } catch (error) {
     if (error.code === 11000) {
+      const duplicateFields = Object.keys(error.keyPattern || error.keyValue || {});
+      if (duplicateFields.includes("collegeId")) {
+        return res.status(409).json({
+          success: false,
+          message: "This College ID is already registered.",
+        });
+      }
+
+      if (!duplicateFields.includes("email")) {
+        return res.status(409).json({
+          success: false,
+          message: "An account with these details already exists.",
+        });
+      }
+
       return res.status(409).json({
         success: false,
         message: "Email already registered",
@@ -98,6 +115,14 @@ export const registerAdmin = async (req, res) => {
 
     const { fullName, email, password } = validation.data;
 
+    const activeAdmin = await User.findOne({ role: "admin", isActive: true }).select("_id");
+    if (activeAdmin) {
+      return res.status(409).json({
+        success: false,
+        message: "An active Admin account already exists. Admin registration is available after it is deactivated or deleted.",
+      });
+    }
+
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       return res.status(409).json({
@@ -106,15 +131,86 @@ export const registerAdmin = async (req, res) => {
       });
     }
 
-    let user;
+    await AdminRegistrationSlot.updateOne(
+      { _id: "primary-admin" },
+      { $setOnInsert: { ownerId: null, reservedUntil: null } },
+      { upsert: true }
+    );
+
+    const slot = await AdminRegistrationSlot.findById("primary-admin");
+    const now = new Date();
+    if (slot.ownerId && slot.reservedUntil && slot.reservedUntil > now) {
+      return res.status(409).json({
+        success: false,
+        message: "Admin registration is currently in progress. Please try again shortly.",
+      });
+    }
+
+    if (slot.ownerId) {
+      const currentOwner = await User.findById(slot.ownerId).select("role isActive");
+      if (currentOwner?.role === "admin" && currentOwner.isActive) {
+        return res.status(409).json({
+          success: false,
+          message: "An active Admin account already exists.",
+        });
+      }
+    }
+
+    const reservedId = new mongoose.Types.ObjectId();
+    const slotFilter = {
+      _id: "primary-admin",
+      ownerId: slot.ownerId || null,
+      ...(slot.reservedUntil ? { reservedUntil: slot.reservedUntil } : {}),
+    };
+    const reservation = await AdminRegistrationSlot.findOneAndUpdate(
+      slotFilter,
+      {
+        $set: {
+          ownerId: reservedId,
+          reservedUntil: new Date(now.getTime() + 5 * 60 * 1000),
+        },
+      },
+      { new: true }
+    );
+    if (!reservation) {
+      return res.status(409).json({
+        success: false,
+        message: "Admin registration is currently in progress. Please try again shortly.",
+      });
+    }
+
     try {
-      user = await User.create({
+      const user = await User.create({
+        _id: reservedId,
         fullName,
         email,
         password,
         role: "admin",
       });
+
+      await AdminRegistrationSlot.updateOne(
+        { _id: "primary-admin", ownerId: reservedId },
+        { $set: { reservedUntil: null } }
+      );
+
+      const token = generateToken(user);
+
+      return res.status(201).json({
+        success: true,
+        message: "Admin account created successfully.",
+        token,
+        user: {
+          id: user._id,
+          fullName: user.fullName,
+          email: user.email,
+          role: user.role,
+        },
+      });
     } catch (creationError) {
+      await AdminRegistrationSlot.updateOne(
+        { _id: "primary-admin", ownerId: reservedId },
+        { $set: { ownerId: slot.ownerId || null, reservedUntil: slot.reservedUntil || null } }
+      );
       if (creationError.code === 11000) {
         return res.status(409).json({
           success: false,
@@ -123,25 +219,31 @@ export const registerAdmin = async (req, res) => {
       }
       throw creationError;
     }
-
-    const token = generateToken(user);
-
-    return res.status(201).json({
-      success: true,
-      message: "Admin account created successfully.",
-      token,
-      user: {
-        id: user._id,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
-      },
-    });
   } catch (error) {
     console.error("Admin registration error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to register Admin account.",
+    });
+  }
+};
+
+export const getAdminRegistrationAvailability = async (req, res) => {
+  try {
+    const activeAdmin = await User.exists({ role: "admin", isActive: true });
+    const activeReservation = await AdminRegistrationSlot.exists({
+      _id: "primary-admin",
+      reservedUntil: { $gt: new Date() },
+    });
+    return res.status(200).json({
+      success: true,
+      available: !activeAdmin && !activeReservation,
+    });
+  } catch (error) {
+    console.error("Check Admin registration availability error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to check Admin registration availability.",
     });
   }
 };
@@ -171,6 +273,13 @@ export const createStaffAdmin = async (req, res) => {
     }
 
     const { fullName, email, password, role } = validation.data;
+
+    if (role === "admin" && await User.exists({ role: "admin", isActive: true })) {
+      return res.status(409).json({
+        success: false,
+        message: "Only one active Admin account is allowed.",
+      });
+    }
 
     const existingUser = await User.findOne({ email });
 
@@ -247,7 +356,11 @@ export const loginUser = async (req, res) => {
 
     const { email, password, role } = validation.data;
 
-    const user = await User.findOne({ email }).select("+password");
+    const normalizedEmail = email.trim().toLowerCase();
+
+const user = await User.findOne({
+  email: normalizedEmail
+}).select("+password");
 
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({
@@ -301,7 +414,7 @@ export const forgotPassword = async (req, res) => {
         message: "Please provide a valid email address.",
       });
     }
-
+    
     const mailer = getEmailTransporter();
     const user = await User.findOne({ email: validation.data.email });
 

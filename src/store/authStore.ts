@@ -21,6 +21,7 @@ type Registration = {
 } & (
   | { role: 'student'; collegeId: string }
   | { role: 'faculty' }
+  | { role: 'admin'; confirmPassword: string }
 );
 
 type AuthResponse = {
@@ -95,7 +96,8 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   register: async (registration) => {
-    const { data } = await apiClient.post<AuthResponse>('/auth/register', registration);
+    const endpoint = registration.role === 'admin' ? '/auth/register-admin' : '/auth/register';
+    const { data } = await apiClient.post<AuthResponse>(endpoint, registration);
     const auth = saveAuth(data);
     set({ ...auth, authError: null, isInitialized: true });
     return auth.user;

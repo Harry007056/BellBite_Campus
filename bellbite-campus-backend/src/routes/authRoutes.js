@@ -5,11 +5,14 @@ import { protect } from "../middleware/auth.middleware.js";
 import { authorizeRoles } from "../middleware/role.middleware.js";
 import upload from "../middleware/upload.middleware.js";
 import {
+  adminRegistrationLimiter,
   passwordResetLimiter,
 } from "../middleware/security.middleware.js";
 
 import {
   registerUser,
+  registerAdmin,
+  getAdminRegistrationAvailability,
   loginUser,
   forgotPassword,
   resetPassword,
@@ -24,6 +27,8 @@ const router = express.Router();
 
 // Authentication
 router.post("/register", registerUser);
+router.get("/admin-registration-availability", getAdminRegistrationAvailability);
+router.post("/register-admin", adminRegistrationLimiter, registerAdmin);
 router.post("/login", loginUser);
 router.post("/forgot-password", passwordResetLimiter, forgotPassword);
 router.post("/reset-password", passwordResetLimiter, resetPassword);
