@@ -4,6 +4,10 @@ import jwt from "jsonwebtoken";
 let io;
 
 export const initializeSocket = (httpServer) => {
+  if (io) {
+    return io;
+  }
+
   io = new Server(httpServer, {
     cors: {
       origin: process.env.CLIENT_URL,
@@ -11,6 +15,8 @@ export const initializeSocket = (httpServer) => {
       credentials: true,
     },
   });
+
+  const activeConnections = new Map();
 
   // Authenticate every socket connection
   io.use((socket, next) => {
@@ -43,10 +49,23 @@ export const initializeSocket = (httpServer) => {
 
     socket.join(room);
 
-    console.log(`User connected: ${socket.userId}`);
+    const currentCount = activeConnections.get(socket.userId) || 0;
+    activeConnections.set(socket.userId, currentCount + 1);
+
+    if (currentCount === 0) {
+      console.log(`User connected: ${socket.userId}`);
+    }
 
     socket.on("disconnect", () => {
-      console.log(`User disconnected: ${socket.userId}`);
+      const remainingCount =
+        (activeConnections.get(socket.userId) || 1) - 1;
+
+      if (remainingCount > 0) {
+        activeConnections.set(socket.userId, remainingCount);
+      } else {
+        activeConnections.delete(socket.userId);
+        console.log(`User disconnected: ${socket.userId}`);
+      }
     });
   });
 
