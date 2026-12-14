@@ -9,10 +9,12 @@ import {
   securityHeaders,
   globalLimiter,
 } from "./middleware/security.middleware.js";
+
 import {
   notFound,
   errorHandler,
 } from "./middleware/error.middleware.js";
+
 import { initializeSocket } from "./config/socket.js";
 import connectDB from "./config/database.js";
 
@@ -28,8 +30,14 @@ import staffRoutes from "./routes/staffRoutes.js";
 import studentRoutes from "./routes/studentRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import subscriptionRoutes from "./routes/subscriptionRoutes.js";
-import { ensurePricingPlans } from "./controllers/subscriptionController.js";
-import { expireSubscriptions } from "./services/subscriptionService.js";
+
+import {
+  ensurePricingPlans,
+} from "./controllers/subscriptionController.js";
+
+import {
+  expireSubscriptions,
+} from "./services/subscriptionService.js";
 
 // Payment webhook
 import {
@@ -38,6 +46,16 @@ import {
 
 const app = express();
 
+// ==========================================
+// HTTP SERVER
+// ==========================================
+
+const httpServer = http.createServer(app);
+
+// ==========================================
+// CORS CONFIGURATION
+// ==========================================
+
 const allowedOrigins = [
   "https://bell-bite-campus.vercel.app",
   process.env.CLIENT_URL?.replace(/\/$/, ""),
@@ -45,19 +63,24 @@ const allowedOrigins = [
 
 console.log("Allowed CORS Origins:", allowedOrigins);
 
+// Check whether the frontend origin is allowed
 const isAllowedOrigin = (origin) => {
-  if (!origin) return true;
+  // Allow requests without an Origin header
+  if (!origin) {
+    return true;
+  }
 
-  // Allow the production frontend
-  if (allowedOrigins.includes(origin)) return true;
+  // Allow production frontend and CLIENT_URL
+  if (allowedOrigins.includes(origin)) {
+    return true;
+  }
 
   // Allow preview deployments of this Vercel project
-  return /^https:\/\/bell-bite-campus-[a-z0-9]+-harry007056s-projects\.vercel\.app$/.test(
-    origin
-  );
+  const vercelPreviewPattern =
+    /^https:\/\/bell-bite-campus-[a-z0-9]+-harry007056s-projects\.vercel\.app$/;
+
+  return vercelPreviewPattern.test(origin);
 };
-// HTTP server for Express + Socket.IO
-const httpServer = http.createServer(app);
 
 // ==========================================
 // CORS MIDDLEWARE
@@ -71,8 +94,12 @@ app.use(
       }
 
       console.error("Blocked CORS origin:", origin);
-      return callback(new Error("Not allowed by CORS"));
+
+      return callback(
+        new Error("Not allowed by CORS")
+      );
     },
+
     methods: [
       "GET",
       "POST",
@@ -81,15 +108,15 @@ app.use(
       "DELETE",
       "OPTIONS",
     ],
+
     allowedHeaders: [
       "Content-Type",
       "Authorization",
     ],
+
     credentials: true,
   })
 );
-
-
 
 // ==========================================
 // RAZORPAY WEBHOOK
@@ -102,10 +129,20 @@ app.post(
   razorpayWebhook
 );
 
+// ==========================================
+// SUBSCRIPTION WEBHOOK
+// Must be before express.json()
+// ==========================================
+
 app.post(
   "/api/subscriptions/webhook",
   express.raw({ type: "application/json" }),
-  (req, res, next) => import("./controllers/subscriptionController.js").then(({ subscriptionWebhook }) => subscriptionWebhook(req, res, next)).catch(next)
+  (req, res, next) =>
+    import("./controllers/subscriptionController.js")
+      .then(({ subscriptionWebhook }) =>
+        subscriptionWebhook(req, res, next)
+      )
+      .catch(next)
 );
 
 // ==========================================
@@ -165,16 +202,31 @@ app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
 
 app.use("/api/payments", paymentRoutes);
+
 app.use("/api/subscriptions", subscriptionRoutes);
 
 app.use("/api/notifications", notificationRoutes);
 
+// ==========================================
+// SECURITY MIDDLEWARE
+// ==========================================
+
 app.use(securityHeaders);
+
 app.use(globalLimiter);
+
+// ==========================================
+// HEALTH ROUTE
+// ==========================================
 
 app.use("/api/health", healthRoutes);
 
+// ==========================================
+// ERROR HANDLING
+// ==========================================
+
 app.use(notFound);
+
 app.use(errorHandler);
 
 // ==========================================
@@ -183,25 +235,50 @@ app.use(errorHandler);
 
 const startServer = async () => {
   try {
+    // Connect MongoDB
     await connectDB();
+
+    // Initialize subscription pricing plans
     await ensurePricingPlans();
+
+    // Expire old subscriptions
     await expireSubscriptions();
+
+    // Run subscription expiry check every hour
     setInterval(() => {
       void expireSubscriptions().catch((error) => {
-        console.error("Subscription expiry update failed:", error);
+        console.error(
+          "Subscription expiry update failed:",
+          error
+        );
       });
     }, 60 * 60 * 1000);
 
+    // Initialize Socket.IO
     initializeSocket(httpServer);
 
     const PORT = process.env.PORT || 5000;
 
     httpServer.listen(PORT, () => {
-      console.log(`Server running on http://localhost:${PORT}`);
-      console.log("Socket.IO initialized successfully");
+      console.log(
+        `Server running on port ${PORT}`
+      );
+
+      console.log(
+        "Socket.IO initialized successfully"
+      );
+
+      console.log(
+        "CORS configuration initialized successfully"
+      );
     });
+
   } catch (error) {
-    console.error("Server startup failed:", error.message);
+    console.error(
+      "Server startup failed:",
+      error.message
+    );
+
     process.exit(1);
   }
 };
