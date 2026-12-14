@@ -39,8 +39,9 @@ import {
 const app = express();
 
 const allowedOrigins = [
-  process.env.CLIENT_URL,
-];
+  "https://bell-bite-campus.vercel.app",
+  process.env.CLIENT_URL?.replace(/\/$/, ""),
+].filter(Boolean);
 
 // HTTP server for Express + Socket.IO
 const httpServer = http.createServer(app);
@@ -56,12 +57,25 @@ app.use(
         return callback(null, true);
       }
 
+      console.error("Blocked CORS origin:", origin);
       return callback(new Error("Not allowed by CORS"));
     },
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    methods: [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE",
+      "OPTIONS"
+    ],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization"
+    ],
+    credentials: true
   })
 );
+
 
 // Security middleware
 app.use(securityHeaders);
