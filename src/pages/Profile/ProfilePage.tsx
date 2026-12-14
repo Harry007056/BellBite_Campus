@@ -104,7 +104,7 @@ export function ProfilePage() {
 
           <form className="mt-6 border-t border-[#F2D8CC] pt-6" onSubmit={uploadImage}>
             <label className="block">
-              <span className="mb-2 block text-sm font-medium">Profile picture (JPG, PNG or WEBP; max 2 MB)</span>
+              <span className="mb-2 block text-sm font-medium">Profile picture (JPG, PNG or WEBP; max 5 MB)</span>
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setImage(event.target.files?.[0] ?? null)} className="block w-full text-sm" />
             </label>
             <button type="submit" disabled={!image || isSaving} className="mt-4 rounded-full border border-[#D99579] px-5 py-3 font-semibold text-[#4A2922] transition hover:bg-[#FDE7DE] disabled:opacity-50">

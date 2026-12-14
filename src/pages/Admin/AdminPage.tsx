@@ -382,7 +382,7 @@ export function AdminPage() {
                   </button>
                   <button type="button" onClick={() => beginEdit(item)} className="text-sm font-semibold text-[#963F2B] underline">Edit</button>
                   <label className="cursor-pointer rounded-full border border-[#D99579] px-3 py-1.5 text-center text-sm font-semibold">
-                    Upload image<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => void uploadMenuImage(item._id, event.target.files?.[0])} />
+                    Upload image (max 5 MB)<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => void uploadMenuImage(item._id, event.target.files?.[0])} />
                   </label>
                   {isAdmin ? <button type="button" onClick={() => void removeMenuItem(item)} className="text-sm font-semibold text-red-800 underline">Remove</button> : null}
                   {editingMenuId === item._id ? (
