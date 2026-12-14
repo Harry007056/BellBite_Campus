@@ -22,6 +22,20 @@ import { getEmailTransporter, sendPasswordResetEmail } from "../config/email.js"
 // ==========================================
 export const registerUser = async (req, res) => {
   try {
+    if (req.body?.role === "canteen_staff") {
+      return res.status(403).json({
+        success: false,
+        message: "Canteen staff accounts can only be created by an Admin.",
+      });
+    }
+
+    if (req.body?.role === "admin") {
+      return res.status(400).json({
+        success: false,
+        message: "Admin registration must use the dedicated admin registration flow.",
+      });
+    }
+
     const validation = registerSchema.safeParse(req.body);
 
     if (!validation.success) {

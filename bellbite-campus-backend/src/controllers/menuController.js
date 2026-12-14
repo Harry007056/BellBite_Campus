@@ -409,8 +409,11 @@ export const uploadMenuImage = async (req, res) => {
           resource_type: "image",
         },
         (error, result) => {
-          if (error) reject(error);
-          else resolve(result);
+          if (error) {
+            reject(error);
+          } else {
+            resolve(result);
+          }
         }
       );
 
@@ -442,8 +445,23 @@ export const uploadMenuImage = async (req, res) => {
       message: "Menu image uploaded successfully.",
       image: menu.image,
     });
+
   } catch (error) {
-    console.error("Upload Menu Image Error:", error);
+
+    // Detailed Cloudinary error logging
+    console.error("========== CLOUDINARY UPLOAD ERROR ==========");
+
+    console.error({
+      name: error?.name,
+      message: error?.message,
+      http_code: error?.http_code,
+      error: error?.error,
+      response: error?.response?.data,
+      responseStatus: error?.response?.status,
+      stack: error?.stack,
+    });
+
+    console.error("==============================================");
 
     if (uploadedPublicId) {
       try {
@@ -502,6 +520,7 @@ export const deleteMenu = async (req, res) => {
       success: true,
       message: "Food item removed from active menu.",
     });
+
   } catch (error) {
     console.error("Delete Menu Error:", error);
 
