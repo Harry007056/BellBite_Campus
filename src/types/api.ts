@@ -10,6 +10,10 @@ export type MenuItem = {
   isAvailable: boolean;
   isActive: boolean;
   preparationTime: number;
+  averageRating?: number;
+  reviewCount?: number;
+  isSpecial?: boolean;
+  specialDate?: string | null;
 };
 
 export type CartItem = {
@@ -38,9 +42,11 @@ export type Order = {
   totalAmount: number;
   paymentMethod: 'cash' | 'online';
   paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
+  paidAt?: string | null;
   orderStatus: 'placed' | 'confirmed' | 'preparing' | 'ready' | 'completed' | 'cancelled';
   cancellationReason?: string;
   estimatedPreparationTime: number;
+  preparationEndsAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };

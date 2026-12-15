@@ -18,6 +18,15 @@ export const updateOrderStatusSchema = z.object({
   }).strict()
 });
 
+export const updatePreparationTimeSchema = z.object({
+  body: z.object({
+    estimatedPreparationTime: z.coerce.number()
+      .int()
+      .min(1)
+      .max(180)
+  }).strict()
+});
+
 export const cancelOrderSchema = z.object({
   body: z.object({
     reason: z.string()

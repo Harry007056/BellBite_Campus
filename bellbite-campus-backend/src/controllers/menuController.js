@@ -1,7 +1,36 @@
 
 import Menu from "../models/Menu.js";
+import Review from "../models/Review.js";
 import mongoose from "mongoose";
 import cloudinary from "../config/cloudinary.js";
+
+const addReviewStats = async (menuItems) => {
+  if (menuItems.length === 0) return menuItems;
+
+  const stats = await Review.aggregate([
+    { $match: { menuItem: { $in: menuItems.map((item) => item._id) } } },
+    {
+      $group: {
+        _id: "$menuItem",
+        averageRating: { $avg: "$rating" },
+        reviewCount: { $sum: 1 },
+      },
+    },
+  ]);
+  const statsByMenuId = new Map(
+    stats.map((entry) => [entry._id.toString(), entry])
+  );
+
+  return menuItems.map((item) => {
+    const data = item.toObject();
+    const itemStats = statsByMenuId.get(item._id.toString());
+    return {
+      ...data,
+      averageRating: Number((itemStats?.averageRating ?? 0).toFixed(1)),
+      reviewCount: itemStats?.reviewCount ?? 0,
+    };
+  });
+};
 
 // ==========================================
 // 1. CREATE MENU ITEM
@@ -95,6 +124,7 @@ export const getAllMenu = async (req, res) => {
 
     const filter = {
       isActive: true,
+      isSpecial: { $ne: true },
     };
 
     if (search?.trim()) {
@@ -120,7 +150,7 @@ export const getAllMenu = async (req, res) => {
 
     const skip = (pageNumber - 1) * limitNumber;
 
-    const [menu, total] = await Promise.all([
+    const [menuItems, total] = await Promise.all([
       Menu.find(filter)
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -128,6 +158,7 @@ export const getAllMenu = async (req, res) => {
 
       Menu.countDocuments(filter),
     ]);
+    const menu = await addReviewStats(menuItems);
 
     return res.status(200).json({
       success: true,
@@ -146,6 +177,228 @@ export const getAllMenu = async (req, res) => {
   }
 };
 
+const getISTDateKey = (date = new Date()) => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+};
+
+export const getTodaySpecials = async (_req, res) => {
+  try {
+    const specialItems = await Menu.find({
+      isActive: true,
+      isAvailable: true,
+      isSpecial: true,
+      specialDate: getISTDateKey(),
+    }).sort({ createdAt: -1 });
+    const specials = await addReviewStats(specialItems);
+
+    return res.status(200).json({ success: true, specials });
+  } catch (error) {
+    console.error("Get today's specials error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch today's specials.",
+    });
+  }
+};
+
+export const getSpecials = async (_req, res) => {
+  try {
+    const specials = await Menu.find({
+      isActive: true,
+      isSpecial: true,
+    }).sort({ specialDate: -1, createdAt: -1 });
+
+    return res.status(200).json({ success: true, specials });
+  } catch (error) {
+    console.error("Get specials error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch specials.",
+    });
+  }
+};
+
+const uploadSpecialImageBuffer = (buffer) => new Promise((resolve, reject) => {
+  const stream = cloudinary.uploader.upload_stream(
+    {
+      folder: "bellbite-campus/specials",
+      resource_type: "image",
+    },
+    (error, result) => {
+      if (error) return reject(error);
+      if (!result) return reject(new Error("Cloudinary returned no image result."));
+      resolve(result);
+    }
+  );
+  stream.end(buffer);
+});
+
+export const createSpecial = async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({
+      success: false,
+      message: "Please select a special's image.",
+    });
+  }
+
+  let uploaded;
+  try {
+    uploaded = await uploadSpecialImageBuffer(req.file.buffer);
+  } catch (error) {
+    console.error("Special image upload failed:", error);
+    return res.status(502).json({
+      success: false,
+      message: "Cloudinary rejected the special image upload.",
+    });
+  }
+
+  try {
+    const special = await Menu.create({
+      ...req.body,
+      isSpecial: true,
+      image: {
+        url: uploaded.secure_url,
+        publicId: uploaded.public_id,
+      },
+      createdBy: req.user.id,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Today's special created.",
+      special,
+    });
+  } catch (error) {
+    try {
+      await cloudinary.uploader.destroy(uploaded.public_id);
+    } catch (cleanupError) {
+      console.error("Special image cleanup failed:", cleanupError);
+    }
+    console.error("Create special error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to create today's special.",
+    });
+  }
+};
+
+export const updateSpecial = async (req, res) => {
+  let uploaded;
+  let oldPublicId;
+  let special;
+
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid special ID.",
+      });
+    }
+
+    special = await Menu.findOne({
+      _id: id,
+      isSpecial: true,
+      isActive: true,
+    });
+    if (!special) {
+      return res.status(404).json({
+        success: false,
+        message: "Special not found.",
+      });
+    }
+
+    if (req.file) {
+      try {
+        uploaded = await uploadSpecialImageBuffer(req.file.buffer);
+      } catch (uploadError) {
+        console.error("Special image upload failed:", uploadError);
+        return res.status(502).json({
+          success: false,
+          message: "Cloudinary rejected the special image upload.",
+        });
+      }
+      oldPublicId = special.image?.publicId;
+      special.image = {
+        url: uploaded.secure_url,
+        publicId: uploaded.public_id,
+      };
+    }
+
+    Object.assign(special, req.body);
+    await special.save();
+
+    if (uploaded && oldPublicId) {
+      try {
+        await cloudinary.uploader.destroy(oldPublicId);
+      } catch (cleanupError) {
+        console.error("Previous special image cleanup failed:", cleanupError);
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Special updated.",
+      special,
+    });
+  } catch (error) {
+    if (uploaded?.public_id) {
+      try {
+        await cloudinary.uploader.destroy(uploaded.public_id);
+      } catch (cleanupError) {
+        console.error("New special image cleanup failed:", cleanupError);
+      }
+    }
+    console.error("Update special error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update special.",
+    });
+  }
+};
+
+export const deleteSpecial = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid special ID.",
+      });
+    }
+
+    const special = await Menu.findOneAndUpdate(
+      { _id: id, isSpecial: true, isActive: true },
+      { $set: { isActive: false, isAvailable: false } },
+      { new: true, runValidators: true }
+    );
+    if (!special) {
+      return res.status(404).json({
+        success: false,
+        message: "Special not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Special removed.",
+    });
+  } catch (error) {
+    console.error("Delete special error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete special.",
+    });
+  }
+};
+
 // ==========================================
 // 3. GET MENU ITEM BY ID
 // ==========================================
@@ -160,17 +413,19 @@ export const getMenuById = async (req, res) => {
       });
     }
 
-    const menu = await Menu.findOne({
+    const menuItem = await Menu.findOne({
       _id: id,
       isActive: true,
     });
 
-    if (!menu) {
+    if (!menuItem) {
       return res.status(404).json({
         success: false,
         message: "Food item not found.",
       });
     }
+
+    const [menu] = await addReviewStats([menuItem]);
 
     return res.status(200).json({
       success: true,

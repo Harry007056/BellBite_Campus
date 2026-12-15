@@ -32,6 +32,7 @@ export function OrderPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isWorking, setIsWorking] = useState(false);
+  const [currentTime, setCurrentTime] = useState(Date.now());
 
   const loadOrder = useCallback(async () => {
     if (!orderId) return;
@@ -72,6 +73,12 @@ export function OrderPage() {
     return () => window.clearInterval(timer);
   }, [loadOrder, order, orderId]);
 
+  useEffect(() => {
+    if (order?.orderStatus !== 'preparing' || !order.preparationEndsAt) return;
+    const timer = window.setInterval(() => setCurrentTime(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [order?.orderStatus, order?.preparationEndsAt]);
+
   async function cancelOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!order) return;
@@ -101,6 +108,16 @@ export function OrderPage() {
       setIsWorking(false);
     }
   }
+
+  const preparationEndTime = order?.preparationEndsAt
+    ? new Date(order.preparationEndsAt).getTime()
+    : null;
+  const remainingSeconds = preparationEndTime !== null && Number.isFinite(preparationEndTime)
+    ? Math.max(0, Math.ceil((preparationEndTime - currentTime) / 1000))
+    : null;
+  const countdown = remainingSeconds === null
+    ? null
+    : `${String(Math.floor(remainingSeconds / 60)).padStart(2, '0')}:${String(remainingSeconds % 60).padStart(2, '0')}`;
 
   if (!orderId) {
     return (
@@ -184,7 +201,17 @@ export function OrderPage() {
                       })}
                     </ol>
                   )}
-                  {order.orderStatus !== 'cancelled' ? <p className="mt-5 text-sm text-[#674946]">Estimated preparation: {order.estimatedPreparationTime} minutes · Updates arrive live when connected and refresh every 10 seconds.</p> : null}
+                  {order.orderStatus === 'preparing' ? (
+                    <p role="timer" aria-live="polite" className="mt-5 rounded-xl bg-[#FFF3E7] p-4 text-sm font-semibold text-[#674946]">
+                      {countdown === null
+                        ? 'Preparation countdown is unavailable for this order.'
+                        : remainingSeconds === 0
+                          ? 'Estimated preparation time elapsed. Waiting for the canteen status update.'
+                          : `Estimated time remaining: ${countdown}`}
+                    </p>
+                  ) : order.orderStatus !== 'cancelled' ? (
+                    <p className="mt-5 text-sm text-[#674946]">Estimated preparation: {order.estimatedPreparationTime} minutes · Updates arrive live when connected and refresh every 10 seconds.</p>
+                  ) : null}
                   {connectionError ? <p className="mt-2 text-xs text-[#674946]">Live updates are unavailable; automatic status refresh is still active.</p> : null}
                 </div>
 

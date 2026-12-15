@@ -3,6 +3,7 @@ import { ArrowRight, BadgeCheck, Clock3, HeartHandshake, Leaf, Star } from 'luci
 import { Link } from 'react-router-dom';
 import { FoodCard } from '../../components/food/FoodCard';
 import { SectionHeader } from '../../components/common/SectionHeader';
+import { TodaySpecials } from '../../components/food/TodaySpecials';
 import { Footer } from '../../components/layout/Footer';
 import { Navbar } from '../../components/layout/Navbar';
 import { apiClient, getApiErrorMessage } from '../../services/api';
@@ -10,13 +11,22 @@ import type { MenuItem } from '../../types/api';
 import {
   benefits,
   categories,
-  howSteps,
-  testimonials
+  howSteps
 } from '../../data/mockData';
+
+type RecentReview = {
+  _id: string;
+  rating: number;
+  comment: string;
+  user: { fullName: string } | null;
+  menuItem: { name: string } | null;
+};
 
 export function HomePage() {
   const [featuredFoods, setFeaturedFoods] = useState<MenuItem[]>([]);
   const [menuError, setMenuError] = useState('');
+  const [recentReviews, setRecentReviews] = useState<RecentReview[]>([]);
+  const [reviewsError, setReviewsError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -29,6 +39,26 @@ export function HomePage() {
       });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    apiClient.get<{ reviews: RecentReview[] }>('/reviews/recent')
+      .then(({ data }) => {
+        if (active) setRecentReviews(data.reviews);
+      })
+      .catch((error: unknown) => {
+        if (active) setReviewsError(getApiErrorMessage(error));
+      });
+    return () => { active = false; };
+  }, []);
+
+  const featuredReviewCount = featuredFoods.reduce((total, food) => total + (food.reviewCount ?? 0), 0);
+  const featuredAverageRating = featuredReviewCount
+    ? featuredFoods.reduce((total, food) => total + (food.averageRating ?? 0) * (food.reviewCount ?? 0), 0) / featuredReviewCount
+    : null;
+  const averagePreparationTime = featuredFoods.length
+    ? Math.round(featuredFoods.reduce((total, food) => total + food.preparationTime, 0) / featuredFoods.length)
+    : null;
 
   return (
     <div className="min-h-screen bg-[#FFF3E7] text-[#4A2922]">
@@ -64,8 +94,8 @@ export function HomePage() {
 
               <div className="mt-10 flex flex-wrap gap-6 text-sm text-[#603C35]">
                 <div className="flex items-center gap-2"><Leaf size={18} className="text-[#C96C4B]" />Fresh ingredients</div>
-                <div className="flex items-center gap-2"><Clock3 size={18} className="text-[#C96C4B]" />Pickup in 15 mins</div>
-                <div className="flex items-center gap-2"><Star size={18} className="text-[#C96C4B]" />4.9 student rating</div>
+                <div className="flex items-center gap-2"><Clock3 size={18} className="text-[#C96C4B]" />{averagePreparationTime === null ? 'Live prep times on menu' : `${averagePreparationTime} min average prep`}</div>
+                <div className="flex items-center gap-2"><Star size={18} className="text-[#C96C4B]" />{featuredAverageRating === null ? 'No product reviews yet' : `${featuredAverageRating.toFixed(1)} featured rating · ${featuredReviewCount} reviews`}</div>
               </div>
             </div>
 
@@ -81,11 +111,6 @@ export function HomePage() {
                 />
                 <div className="absolute left-10 top-10 rounded-full bg-white/90 px-4 py-2 text-sm font-semibold text-[#963F2B] shadow-lg">
                   Beat the Bell. Grab a Bite!
-                </div>
-                <div className="absolute bottom-8 left-8 rounded-[24px] bg-[#4A2922]/85 p-4 text-white shadow-xl backdrop-blur-md">
-                  <p className="text-xs uppercase tracking-[0.2em] text-[#F3C7A8]">Today’s special</p>
-                  <p className="mt-1 text-2xl font-bold">₹399</p>
-                  <p className="mt-2 max-w-[220px] text-sm text-[#F0D7CE]">Combo Feast with wrap, fries and cooling drink</p>
                 </div>
               </div>
             </div>
@@ -113,6 +138,8 @@ export function HomePage() {
             ))}
           </div>
         </section>
+
+        <TodaySpecials />
 
         <section className="bg-[#FDEFE9] py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -192,27 +219,29 @@ export function HomePage() {
         <section className="bg-[#FDEFE9] py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <SectionHeader
-              eyebrow="Student stories"
-              title="A food experience built for campus life"
+              eyebrow="Verified product feedback"
+              title="Recent customer reviews"
               align="center"
             />
 
-            <div className="mt-10 grid gap-6 md:grid-cols-3">
-              {testimonials.map((person) => (
-                <div key={person.name} className="rounded-[28px] border border-[#F2D5C5] bg-white p-6 shadow-sm">
-                  <div className="mb-5 flex items-center gap-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#963F2B] text-lg font-bold text-white">
-                      {person.name.charAt(0)}
+            {reviewsError ? <p role="alert" className="mt-8 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{reviewsError}</p> : null}
+            {!reviewsError && recentReviews.length === 0 ? <p className="mt-8 text-center text-[#674946]">Customer feedback will appear here after verified orders are reviewed.</p> : null}
+            {!reviewsError && recentReviews.length > 0 ? (
+              <div className="mt-10 grid gap-6 md:grid-cols-3">
+                {recentReviews.map((review) => (
+                  <article key={review._id} className="rounded-[28px] border border-[#F2D5C5] bg-white p-6 shadow-sm">
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <p className="font-semibold text-[#4A2922]">{review.user?.fullName ?? 'Customer'}</p>
+                      <p aria-label={`${review.rating} out of 5 stars`} className="text-sm font-semibold text-[#963F2B]">
+                        {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
+                      </p>
                     </div>
-                    <div>
-                      <p className="font-semibold text-[#4A2922]">{person.name}</p>
-                      <p className="text-sm text-[#7A5A53]">{person.course}</p>
-                    </div>
-                  </div>
-                  <p className="text-base leading-7 text-[#4E3936]">“{person.quote}”</p>
-                </div>
-              ))}
-            </div>
+                    <p className="text-base leading-7 text-[#4E3936]">{review.comment}</p>
+                    <p className="mt-4 text-sm font-medium text-[#963F2B]">{review.menuItem?.name ?? 'Menu item'}</p>
+                  </article>
+                ))}
+              </div>
+            ) : null}
           </div>
         </section>
 

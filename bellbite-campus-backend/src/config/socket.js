@@ -3,6 +3,16 @@ import jwt from "jsonwebtoken";
 
 let io;
 
+const allowedOrigins = [
+  "https://bell-bite-campus.vercel.app",
+  process.env.CLIENT_URL?.replace(/\/$/, ""),
+].filter(Boolean);
+
+const isAllowedOrigin = (origin) => {
+  if (!origin || allowedOrigins.includes(origin)) return true;
+  return /^https:\/\/bell-bite-campus-[a-z0-9]+-harry007056s-projects\.vercel\.app$/.test(origin);
+};
+
 export const initializeSocket = (httpServer) => {
   if (io) {
     return io;
@@ -10,7 +20,10 @@ export const initializeSocket = (httpServer) => {
 
   io = new Server(httpServer, {
     cors: {
-      origin: process.env.CLIENT_URL,
+      origin: (origin, callback) => {
+        if (isAllowedOrigin(origin)) return callback(null, true);
+        return callback(new Error("Not allowed by CORS"));
+      },
       methods: ["GET", "POST"],
       credentials: true,
     },
@@ -29,10 +42,15 @@ export const initializeSocket = (httpServer) => {
 
       const decoded = jwt.verify(
         token,
-        process.env.JWT_SECRET
+        process.env.JWT_SECRET,
+        {
+          issuer: "bellbite-campus",
+          audience: "bellbite-campus-users",
+        }
       );
 
       socket.userId = decoded.id || decoded.userId;
+      socket.userRole = decoded.role;
 
       if (!socket.userId) {
         return next(new Error("Invalid token payload"));
@@ -48,6 +66,9 @@ export const initializeSocket = (httpServer) => {
     const room = `user:${socket.userId}`;
 
     socket.join(room);
+    if (socket.userRole === "admin") {
+      socket.join("role:admin");
+    }
 
     const currentCount = activeConnections.get(socket.userId) || 0;
     activeConnections.set(socket.userId, currentCount + 1);

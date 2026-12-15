@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { apiClient, getApiErrorMessage } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
+import { ProductReviews } from './ProductReviews';
 import type { MenuItem } from '../../types/api';
 
 type FoodCardProps = {
@@ -15,7 +16,22 @@ export function FoodCard({ food }: FoodCardProps) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [isAdding, setIsAdding] = useState(false);
+  const [reviewStats, setReviewStats] = useState({
+    averageRating: food.averageRating ?? 0,
+    totalReviews: food.reviewCount ?? 0
+  });
   const canOrder = user?.role === 'student' || user?.role === 'faculty';
+
+  useEffect(() => {
+    setReviewStats({
+      averageRating: food.averageRating ?? 0,
+      totalReviews: food.reviewCount ?? 0
+    });
+  }, [food.averageRating, food.reviewCount]);
+
+  const updateReviewStats = useCallback((stats: { averageRating: number; totalReviews: number }) => {
+    setReviewStats(stats);
+  }, []);
 
   async function addToCart() {
     if (!user) {
@@ -76,6 +92,11 @@ export function FoodCard({ food }: FoodCardProps) {
             {isAdding ? 'Adding…' : user && !canOrder ? 'Customer orders only' : 'Add to cart'}
           </button>
         </div>
+        <p className="text-sm font-medium text-[#674946]">
+          <span className="text-[#963F2B]" aria-hidden="true">★</span>{' '}
+          {reviewStats.averageRating.toFixed(1)} · {reviewStats.totalReviews} reviews
+        </p>
+        <ProductReviews menuItemId={food._id} onSummaryChange={updateReviewStats} />
         {message ? <p role="status" className="text-sm text-green-800">{message}</p> : null}
         {error ? <p role="alert" className="text-sm text-red-800">{error}</p> : null}
       </div>

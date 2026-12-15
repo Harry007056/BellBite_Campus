@@ -5,6 +5,7 @@ import { randomBytes } from "crypto";
 import {
   sendNotification,
   emitOrderStatusUpdate,
+  emitDashboardUpdate,
 } from "../services/notificationService.js";
 import Order from "../models/Order.js";
 import Cart from "../models/Cart.js";
@@ -119,6 +120,12 @@ export const createOrder = async (req, res) => {
       cart.items = [];
       await cart.save({ session });
     });
+
+    try {
+      emitDashboardUpdate();
+    } catch (socketError) {
+      console.error("Dashboard update event delivery failed:", socketError.message);
+    }
 
     return res.status(201).json({
       success: true,
@@ -332,6 +339,17 @@ export const updateOrderStatus = async (req, res) => {
     }
 
     order.orderStatus = orderStatus;
+    if (order.paymentMethod === "cash" && orderStatus === "completed") {
+      order.paymentStatus = "paid";
+      order.paidAt = order.paidAt || new Date();
+    }
+    if (orderStatus === "preparing") {
+      order.preparationEndsAt = new Date(
+        Date.now() + (order.estimatedPreparationTime || 15) * 60 * 1000
+      );
+    } else if (["ready", "completed", "cancelled"].includes(orderStatus)) {
+      order.preparationEndsAt = null;
+    }
 
     await order.save();
 
@@ -382,9 +400,17 @@ export const updateOrderStatus = async (req, res) => {
         orderId: order._id,
         orderNumber: order.orderNumber,
         orderStatus: order.orderStatus,
+        estimatedPreparationTime: order.estimatedPreparationTime,
+        preparationEndsAt: order.preparationEndsAt,
       });
     } catch (socketError) {
       console.error("Order status event delivery failed:", socketError.message);
+    }
+
+    try {
+      emitDashboardUpdate();
+    } catch (socketError) {
+      console.error("Dashboard update event delivery failed:", socketError.message);
     }
 
     return res.status(200).json({
@@ -399,6 +425,66 @@ export const updateOrderStatus = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update order status.",
+    });
+  }
+};
+
+export const updateOrderPreparationTime = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { estimatedPreparationTime } = req.body;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order ID.",
+      });
+    }
+
+    const order = await Order.findById(id);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found.",
+      });
+    }
+
+    if (["completed", "cancelled", "ready"].includes(order.orderStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Preparation time cannot be changed for this order.",
+      });
+    }
+
+    order.estimatedPreparationTime = estimatedPreparationTime;
+    order.preparationEndsAt = order.orderStatus === "preparing"
+      ? new Date(Date.now() + estimatedPreparationTime * 60 * 1000)
+      : null;
+    await order.save();
+
+    try {
+      emitOrderStatusUpdate({
+        userId: order.user,
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        orderStatus: order.orderStatus,
+        estimatedPreparationTime: order.estimatedPreparationTime,
+        preparationEndsAt: order.preparationEndsAt,
+      });
+    } catch (socketError) {
+      console.error("Preparation timer event delivery failed:", socketError.message);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Preparation time updated.",
+      order,
+    });
+  } catch (error) {
+    console.error("Update preparation time error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update preparation time.",
     });
   }
 };
@@ -443,10 +529,30 @@ export const cancelOrder = async (req, res) => {
     }
 
     order.orderStatus = "cancelled";
+    order.preparationEndsAt = null;
     order.cancellationReason =
       reason || "Cancelled by customer";
 
     await order.save();
+
+    try {
+      emitOrderStatusUpdate({
+        userId: order.user,
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        orderStatus: order.orderStatus,
+        estimatedPreparationTime: order.estimatedPreparationTime,
+        preparationEndsAt: order.preparationEndsAt,
+      });
+    } catch (socketError) {
+      console.error("Order status event delivery failed:", socketError.message);
+    }
+
+    try {
+      emitDashboardUpdate();
+    } catch (socketError) {
+      console.error("Dashboard update event delivery failed:", socketError.message);
+    }
 
     return res.status(200).json({
       success: true,

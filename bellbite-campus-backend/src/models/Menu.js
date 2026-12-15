@@ -57,6 +57,17 @@ const menuSchema = new mongoose.Schema(
       default: true,
     },
 
+    isSpecial: {
+      type: Boolean,
+      default: false,
+    },
+
+    specialDate: {
+      type: String,
+      match: /^\d{4}-\d{2}-\d{2}$/,
+      default: null,
+    },
+
     preparationTime: {
       type: Number,
       default: 15,
@@ -83,6 +94,12 @@ menuSchema.index({
 // Category and availability index
 menuSchema.index({
   category: 1,
+  isAvailable: 1,
+});
+menuSchema.index({
+  isSpecial: 1,
+  specialDate: 1,
+  isActive: 1,
   isAvailable: 1,
 });
 

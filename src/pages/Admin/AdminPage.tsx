@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Navbar } from '../../components/layout/Navbar';
+import { SpecialMenuManager } from '../../components/admin/SpecialMenuManager';
+import { ReviewModeration } from '../../components/admin/ReviewModeration';
 import { apiClient, getApiErrorMessage } from '../../services/api';
+import { connectSocket } from '../../services/socket';
 import { useAuthStore } from '../../store/authStore';
 import type { MenuCategory, MenuItem, Order } from '../../types/api';
 
@@ -9,6 +12,7 @@ type Dashboard = {
   todayOrders: number;
   pendingOrders: number;
   completedOrders: number;
+  cancelledOrders: number;
   totalRevenue: number;
   todayRevenue: number;
   activeMenuItems: number;
@@ -49,12 +53,14 @@ function nextStatusLabel(status: Order['orderStatus']) {
 
 export function AdminPage() {
   const user = useAuthStore((state) => state.user);
+  const token = useAuthStore((state) => state.accessToken);
   const isAdmin = user?.role === 'admin';
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [staffDashboard, setStaffDashboard] = useState<StaffDashboard | null>(null);
   const [sales, setSales] = useState<SalesDay[]>([]);
   const [salesDays, setSalesDays] = useState(7);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [preparationTimes, setPreparationTimes] = useState<Record<string, string>>({});
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -118,6 +124,19 @@ export function AdminPage() {
 
   useEffect(() => { void loadOperations(); }, [loadOperations]);
   useEffect(() => { void loadSales(); }, [loadSales]);
+  useEffect(() => {
+    if (!isAdmin || !token) return;
+    const socket = connectSocket(token);
+    const refreshDashboard = () => {
+      void loadOperations();
+      void loadSales();
+    };
+    socket.on('dashboard_updated', refreshDashboard);
+    return () => {
+      socket.off('dashboard_updated', refreshDashboard);
+      socket.disconnect();
+    };
+  }, [isAdmin, loadOperations, loadSales, token]);
 
   async function createMenuItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -220,6 +239,24 @@ export function AdminPage() {
     }
   }
 
+  async function updatePreparationTime(event: FormEvent<HTMLFormElement>, order: Order) {
+    event.preventDefault();
+    const estimatedPreparationTime = Number(
+      preparationTimes[order._id] ?? order.estimatedPreparationTime ?? 15
+    );
+    setError('');
+    setNotice('');
+    try {
+      await apiClient.patch(`/orders/${order._id}/preparation-time`, {
+        estimatedPreparationTime
+      });
+      setNotice(`Preparation time updated for ${order.orderNumber}.`);
+      await loadOperations();
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError));
+    }
+  }
+
   async function createStaffAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
@@ -254,9 +291,10 @@ export function AdminPage() {
               <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 {[
                   ['Orders today', dashboard.todayOrders],
-                  ['All orders', dashboard.totalOrders],
-                  ['Awaiting confirmation', dashboard.pendingOrders],
+                  ['Total orders', dashboard.totalOrders],
+                  ['Pending orders', dashboard.pendingOrders],
                   ['Completed orders', dashboard.completedOrders],
+                  ['Cancelled orders', dashboard.cancelledOrders],
                   ['Revenue today', `₹${dashboard.todayRevenue}`],
                   ['Total paid revenue', `₹${dashboard.totalRevenue}`],
                   ['Active menu items', dashboard.activeMenuItems],
@@ -325,6 +363,28 @@ export function AdminPage() {
                       {order.items.map((item, index) => <li key={`${item.name}-${index}`} className="rounded-full bg-white px-3 py-1 text-sm">{item.quantity} × {item.name}</li>)}
                     </ul>
                     <div className="mt-4 flex flex-wrap items-center gap-3">
+                      {isAdmin && !['ready', 'completed', 'cancelled'].includes(order.orderStatus) ? (
+                        <form onSubmit={(event) => void updatePreparationTime(event, order)} className="flex flex-wrap items-end gap-2">
+                          <label className="text-sm font-medium">
+                            Prep time (minutes)
+                            <input
+                              required
+                              type="number"
+                              min="1"
+                              max="180"
+                              value={preparationTimes[order._id] ?? String(order.estimatedPreparationTime || 15)}
+                              onChange={(event) => setPreparationTimes({
+                                ...preparationTimes,
+                                [order._id]: event.target.value
+                              })}
+                              className="mt-1 block w-28 rounded-xl border border-[#E8CBB8] px-3 py-2"
+                            />
+                          </label>
+                          <button type="submit" className="rounded-full border border-[#D99579] px-4 py-2 text-sm font-semibold">
+                            Save time
+                          </button>
+                        </form>
+                      ) : null}
                       {nextStatus[order.orderStatus] ? (
                         <button
                           type="button"
@@ -406,6 +466,9 @@ export function AdminPage() {
 
         {isAdmin ? (
           <>
+            <SpecialMenuManager />
+            <ReviewModeration />
+
             <section className="mt-10 rounded-[28px] border border-[#F0D5C8] bg-white p-5 shadow-sm sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>

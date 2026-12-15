@@ -4,6 +4,15 @@ import mongoose from "mongoose";
 
 import razorpay from "../config/razorpay.js";
 import Order from "../models/Order.js";
+import { emitDashboardUpdate } from "../services/notificationService.js";
+
+const notifyDashboardUpdate = () => {
+  try {
+    emitDashboardUpdate();
+  } catch (socketError) {
+    console.error("Dashboard update event delivery failed:", socketError.message);
+  }
+};
 
 // ==========================================
 // HELPER: VERIFY SIGNATURE SAFELY
@@ -232,9 +241,12 @@ export const verifyPayment = async (req, res) => {
     // Only captured payments are marked as paid
     if (payment.status === "captured") {
       order.paymentStatus = "paid";
+      order.paidAt = order.paidAt || new Date();
     }
 
     await order.save();
+
+    notifyDashboardUpdate();
 
     return res.status(
       payment.status === "captured" ? 200 : 202
@@ -348,8 +360,10 @@ export const razorpayWebhook = async (req, res) => {
         eventType === "order.paid"
       ) {
         order.paymentStatus = "paid";
+        order.paidAt = order.paidAt || new Date();
         order.razorpayPaymentId = paymentEntity.id;
         await order.save();
+        notifyDashboardUpdate();
       }
     }
 
@@ -358,6 +372,7 @@ export const razorpayWebhook = async (req, res) => {
         order.paymentStatus = "failed";
         order.razorpayPaymentId = paymentEntity.id;
         await order.save();
+        notifyDashboardUpdate();
       }
     }
 

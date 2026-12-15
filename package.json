@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "echo \"No tests configured yet\""
+    "test": "npm --prefix bellbite-campus-backend test"
   },
   "dependencies": {
     "axios": "^1.21.0",

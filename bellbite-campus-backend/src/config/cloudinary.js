@@ -1,19 +1,19 @@
+
 import { v2 as cloudinary } from "cloudinary";
 
-const envConfig = cloudinary.config();
-
 cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME || envConfig.cloud_name,
-  api_key: process.env.CLOUDINARY_API_KEY || envConfig.api_key,
-  api_secret: process.env.CLOUDINARY_API_SECRET || envConfig.api_secret,
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME?.trim(),
+  api_key: process.env.CLOUDINARY_API_KEY?.trim(),
+  api_secret: process.env.CLOUDINARY_API_SECRET?.trim(),
+  secure: true,
 });
 
-const configuredCloudinary = cloudinary.config();
+const config = cloudinary.config();
 
-console.log("Cloudinary environment check:", {
-  cloudName: !!configuredCloudinary.cloud_name,
-  apiKey: !!configuredCloudinary.api_key,
-  apiSecret: !!configuredCloudinary.api_secret,
+console.log("Cloudinary Configuration:", {
+  cloudName: config.cloud_name,
+  apiKeyPresent: !!config.api_key,
+  apiSecretPresent: !!config.api_secret,
 });
 
 export default cloudinary;

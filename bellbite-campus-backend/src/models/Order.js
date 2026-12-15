@@ -89,6 +89,11 @@ const orderSchema = new mongoose.Schema(
       default: "pending",
     },
 
+    paidAt: {
+      type: Date,
+      default: null,
+    },
+
     // ======================================
     // RAZORPAY INFORMATION
     // ======================================
@@ -134,6 +139,11 @@ const orderSchema = new mongoose.Schema(
     estimatedPreparationTime: {
       type: Number,
       default: 0,
+    },
+
+    preparationEndsAt: {
+      type: Date,
+      default: null,
     },
   },
   {

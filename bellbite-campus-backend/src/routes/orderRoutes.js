@@ -7,6 +7,7 @@ import {
   getOrderById,
   getAllOrders,
   updateOrderStatus,
+  updateOrderPreparationTime,
   cancelOrder
 } from "../controllers/orderController.js";
 
@@ -17,6 +18,7 @@ import { validate } from "../middleware/validate.middleware.js";
 import {
   createOrderSchema,
   updateOrderStatusSchema,
+  updatePreparationTimeSchema,
   cancelOrderSchema
 } from "../validators/orderValidator.js";
 import { requireSubscription } from "../middleware/subscription.middleware.js";
@@ -52,6 +54,14 @@ router.get(
   "/",
   authorizeRoles("canteen_staff", "admin"),
   getAllOrders
+);
+
+router.patch(
+  "/:id/preparation-time",
+  authorizeRoles("admin"),
+  requireSubscription("order_management"),
+  validate(updatePreparationTimeSchema),
+  updateOrderPreparationTime
 );
 
 router.patch(

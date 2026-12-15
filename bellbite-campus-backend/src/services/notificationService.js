@@ -30,6 +30,8 @@ export const emitOrderStatusUpdate = ({
   orderId,
   orderNumber,
   orderStatus,
+  estimatedPreparationTime,
+  preparationEndsAt,
 }) => {
   getIO()
     .to(`user:${userId}`)
@@ -37,6 +39,12 @@ export const emitOrderStatusUpdate = ({
       orderId: orderId.toString(),
       orderNumber,
       orderStatus,
+      estimatedPreparationTime,
+      preparationEndsAt,
       updatedAt: new Date(),
     });
+};
+
+export const emitDashboardUpdate = () => {
+  getIO().to("role:admin").emit("dashboard_updated");
 };

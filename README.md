@@ -12,7 +12,7 @@ BellBite Campus is a campus canteen ordering application. This repository contai
    - SMTP settings for password recovery: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, and optionally `SMTP_SECURE` (`true` or `false`; defaults to secure for port `465`)
    - Razorpay credentials (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`) for online payments
    - Optional `PRICING_PLANS_JSON` to configure subscription plans and monthly INR prices
-   - Cloudinary credentials for menu and profile images
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` for menu, profile, and special-menu images
 2. Install and start the backend:
 
    ```powershell
@@ -41,11 +41,15 @@ Use HTTPS in production. Student accounts require a unique College ID. Exactly o
 - Checkout supports pay-at-pickup and Razorpay online payment, including server-side payment verification.
 - Canteen staff and admins can process orders and manage menu availability; admins also have sales analytics, menu removal, and staff-account management.
 - Order status and notifications use the backend Socket.IO events, with order status polling as a fallback.
+- Admin overview revenue and order counts are aggregated from MongoDB and refresh on order/payment events. Preparation countdown deadlines are persisted with orders; admins can adjust them while orders are active.
+- Admins can manage date-specific specials with Cloudinary images. Available specials for the current India Standard Time date appear on the home and menu pages.
+- Students and faculty can review items in completed orders. They can edit or remove their own reviews; admins can moderate reviews from the admin dashboard.
 
 ## Validation
 
 ```powershell
 npm run build
+npm test
 ```
 
-The root `npm test` script is currently a placeholder; no frontend test suite is configured.
+The frontend does not currently have a separate UI test suite. `npm test` runs focused backend validation tests for preparation timers, special dates, and review input.

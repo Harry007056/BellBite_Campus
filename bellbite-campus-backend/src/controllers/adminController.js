@@ -30,6 +30,28 @@ const getISTStartOfDay = (date = new Date(), offsetDays = 0) => {
   );
 };
 
+const revenueQualification = {
+  orderStatus: { $ne: "cancelled" },
+  $or: [
+    { paymentStatus: "paid" },
+    {
+      paymentMethod: "cash",
+      paymentStatus: "pending",
+      orderStatus: "completed",
+    },
+  ],
+};
+
+const revenueDateRange = (startDate, endDate) => ({
+  $or: [
+    { paidAt: { $gte: startDate, $lt: endDate } },
+    {
+      paidAt: null,
+      createdAt: { $gte: startDate, $lt: endDate },
+    },
+  ],
+});
+
 // ==========================================
 // DASHBOARD OVERVIEW API
 // ==========================================
@@ -44,6 +66,7 @@ export const getDashboardOverview = async (req, res) => {
       todayOrders,
       pendingOrders,
       completedOrders,
+      cancelledOrders,
       totalRevenue,
       todayRevenue,
       activeMenuItems,
@@ -64,7 +87,9 @@ export const getDashboardOverview = async (req, res) => {
 
       // Pending orders
       Order.countDocuments({
-        orderStatus: "placed",
+        orderStatus: {
+          $in: ["placed", "confirmed", "preparing", "ready"],
+        },
       }),
 
       // Completed orders
@@ -72,11 +97,16 @@ export const getDashboardOverview = async (req, res) => {
         orderStatus: "completed",
       }),
 
-      // Total paid revenue
+      // Cancelled orders
+      Order.countDocuments({
+        orderStatus: "cancelled",
+      }),
+
+      // Include completed cash orders created before paidAt was introduced.
       Order.aggregate([
         {
           $match: {
-            paymentStatus: "paid",
+            ...revenueQualification,
           },
         },
         {
@@ -89,15 +119,12 @@ export const getDashboardOverview = async (req, res) => {
         },
       ]),
 
-      // Today's paid revenue
+      // New payments use paidAt; older records fall back to their order date.
       Order.aggregate([
         {
           $match: {
-            paymentStatus: "paid",
-            createdAt: {
-              $gte: todayStart,
-              $lt: tomorrow,
-            },
+            ...revenueQualification,
+            $and: [revenueDateRange(todayStart, tomorrow)],
           },
         },
         {
@@ -140,6 +167,7 @@ export const getDashboardOverview = async (req, res) => {
         todayOrders,
         pendingOrders,
         completedOrders,
+        cancelledOrders,
 
         totalRevenue: totalRevenue[0]?.revenue || 0,
         todayRevenue: todayRevenue[0]?.revenue || 0,
@@ -189,11 +217,8 @@ export const getSalesAnalytics = async (req, res) => {
     const sales = await Order.aggregate([
       {
         $match: {
-          paymentStatus: "paid",
-          createdAt: {
-            $gte: startDate,
-            $lte: now,
-          },
+          ...revenueQualification,
+          $and: [revenueDateRange(startDate, new Date(now.getTime() + 1))],
         },
       },
 
@@ -203,7 +228,7 @@ export const getSalesAnalytics = async (req, res) => {
           _id: {
             $dateToString: {
               format: "%Y-%m-%d",
-              date: "$createdAt",
+              date: { $ifNull: ["$paidAt", "$createdAt"] },
               timezone: "Asia/Kolkata",
             },
           },

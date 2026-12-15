@@ -21,6 +21,7 @@ import connectDB from "./config/database.js";
 // Routes
 import notificationRoutes from "./routes/notificationRoutes.js";
 import menuRoutes from "./routes/menuRoutes.js";
+import reviewRoutes from "./routes/reviewRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
@@ -196,6 +197,8 @@ app.use("/api/staff", staffRoutes);
 app.use("/api/student", studentRoutes);
 
 app.use("/api/menu", menuRoutes);
+
+app.use("/api/reviews", reviewRoutes);
 
 app.use("/api/cart", cartRoutes);
 
