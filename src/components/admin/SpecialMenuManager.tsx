@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { apiClient, getApiErrorMessage } from '../../services/api';
 import type { MenuCategory, MenuItem } from '../../types/api';
 
-type Special = MenuItem & { specialDate: string; isSpecial: true };
+type Special = MenuItem & { specialDate: string };
 type SpecialForm = {
   name: string;
   description: string;
@@ -111,7 +111,7 @@ export function SpecialMenuManager() {
   }
 
   async function removeSpecial(special: Special) {
-    if (!window.confirm(`Remove ${special.name} from specials?`)) return;
+    if (!window.confirm(`Remove ${special.name} from the special menu?`)) return;
     setError('');
     setNotice('');
     try {
@@ -127,7 +127,7 @@ export function SpecialMenuManager() {
   return (
     <section className="mt-10 rounded-[28px] border border-[#F0D5C8] bg-white p-5 shadow-sm sm:p-7">
       <p className="text-sm font-bold uppercase tracking-[0.16em] text-[#963F2B]">Daily menu</p>
-      <h2 className="mt-1 font-display text-2xl font-semibold">Today’s specials</h2>
+      <h2 className="mt-1 font-display text-2xl font-semibold">Manage today’s specials</h2>
       {error ? <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null}
       {notice ? <p role="status" className="mt-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-900">{notice}</p> : null}
 
@@ -149,7 +149,7 @@ export function SpecialMenuManager() {
         <label className="text-sm font-medium sm:col-span-2">Description
           <textarea maxLength={500} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} rows={2} className="mt-1 w-full rounded-xl border border-[#E8CBB8] px-3 py-2.5" />
         </label>
-        <label className="text-sm font-medium">Food image (JPG, PNG or WEBP; max 5 MB)
+        <label className="text-sm font-medium">Image (JPG, PNG or WEBP; max 5 MB)
           <input type="file" accept="image/jpeg,image/png,image/webp" required={!editingId} onChange={(event) => setImage(event.target.files?.[0] ?? null)} className="mt-1 block w-full text-sm" />
         </label>
         <label className="flex items-center gap-2 self-center text-sm font-medium">
@@ -169,7 +169,7 @@ export function SpecialMenuManager() {
         {!isLoading && specials.length === 0 ? <p className="py-5 text-sm text-[#674946]">No specials have been added.</p> : null}
         {specials.map((special) => (
           <article key={special._id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
-            <img src={special.image?.url || ''} alt="" className="h-16 w-16 rounded-xl object-cover" />
+            {special.image?.url ? <img src={special.image.url} alt="" className="h-16 w-16 rounded-xl object-cover" /> : null}
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{special.name} · ₹{special.price}</p>
               <p className="text-sm capitalize text-[#674946]">{special.category} · {special.specialDate} · {special.isAvailable ? 'Available' : 'Unavailable'}</p>

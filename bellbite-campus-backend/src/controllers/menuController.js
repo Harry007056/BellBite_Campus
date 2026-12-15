@@ -32,6 +32,18 @@ const addReviewStats = async (menuItems) => {
   });
 };
 
+const uploadImageBuffer = (buffer, folder) => new Promise((resolve, reject) => {
+  const stream = cloudinary.uploader.upload_stream(
+    { folder, resource_type: "image" },
+    (error, result) => {
+      if (error) return reject(error);
+      if (!result) return reject(new Error("Cloudinary returned no image result."));
+      resolve(result);
+    }
+  );
+  stream.end(buffer);
+});
+
 // ==========================================
 // 1. CREATE MENU ITEM
 // ==========================================
@@ -190,13 +202,13 @@ const getISTDateKey = (date = new Date()) => {
 
 export const getTodaySpecials = async (_req, res) => {
   try {
-    const specialItems = await Menu.find({
+    const menuItems = await Menu.find({
       isActive: true,
       isAvailable: true,
       isSpecial: true,
       specialDate: getISTDateKey(),
     }).sort({ createdAt: -1 });
-    const specials = await addReviewStats(specialItems);
+    const specials = await addReviewStats(menuItems);
 
     return res.status(200).json({ success: true, specials });
   } catch (error) {
@@ -225,32 +237,20 @@ export const getSpecials = async (_req, res) => {
   }
 };
 
-const uploadSpecialImageBuffer = (buffer) => new Promise((resolve, reject) => {
-  const stream = cloudinary.uploader.upload_stream(
-    {
-      folder: "bellbite-campus/specials",
-      resource_type: "image",
-    },
-    (error, result) => {
-      if (error) return reject(error);
-      if (!result) return reject(new Error("Cloudinary returned no image result."));
-      resolve(result);
-    }
-  );
-  stream.end(buffer);
-});
-
 export const createSpecial = async (req, res) => {
   if (!req.file) {
     return res.status(400).json({
       success: false,
-      message: "Please select a special's image.",
+      message: "Please select a special image.",
     });
   }
 
   let uploaded;
   try {
-    uploaded = await uploadSpecialImageBuffer(req.file.buffer);
+    uploaded = await uploadImageBuffer(
+      req.file.buffer,
+      "bellbite-campus/specials"
+    );
   } catch (error) {
     console.error("Special image upload failed:", error);
     return res.status(502).json({
@@ -290,64 +290,59 @@ export const createSpecial = async (req, res) => {
 };
 
 export const updateSpecial = async (req, res) => {
-  let uploaded;
-  let oldPublicId;
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid special ID.",
+    });
+  }
+
   let special;
-
   try {
-    const { id } = req.params;
-    if (!mongoose.isValidObjectId(id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid special ID.",
-      });
-    }
-
     special = await Menu.findOne({
       _id: id,
       isSpecial: true,
       isActive: true,
     });
-    if (!special) {
-      return res.status(404).json({
+  } catch (error) {
+    console.error("Find special for update error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch special.",
+    });
+  }
+  if (!special) {
+    return res.status(404).json({
+      success: false,
+      message: "Special not found.",
+    });
+  }
+
+  let uploaded;
+  const oldPublicId = special.image?.publicId;
+  if (req.file) {
+    try {
+      uploaded = await uploadImageBuffer(
+        req.file.buffer,
+        "bellbite-campus/specials"
+      );
+    } catch (error) {
+      console.error("Special image upload failed:", error);
+      return res.status(502).json({
         success: false,
-        message: "Special not found.",
+        message: "Cloudinary rejected the special image upload.",
       });
     }
+    special.image = {
+      url: uploaded.secure_url,
+      publicId: uploaded.public_id,
+    };
+  }
 
-    if (req.file) {
-      try {
-        uploaded = await uploadSpecialImageBuffer(req.file.buffer);
-      } catch (uploadError) {
-        console.error("Special image upload failed:", uploadError);
-        return res.status(502).json({
-          success: false,
-          message: "Cloudinary rejected the special image upload.",
-        });
-      }
-      oldPublicId = special.image?.publicId;
-      special.image = {
-        url: uploaded.secure_url,
-        publicId: uploaded.public_id,
-      };
-    }
-
+  try {
     Object.assign(special, req.body);
     await special.save();
-
-    if (uploaded && oldPublicId) {
-      try {
-        await cloudinary.uploader.destroy(oldPublicId);
-      } catch (cleanupError) {
-        console.error("Previous special image cleanup failed:", cleanupError);
-      }
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: "Special updated.",
-      special,
-    });
   } catch (error) {
     if (uploaded?.public_id) {
       try {
@@ -362,6 +357,20 @@ export const updateSpecial = async (req, res) => {
       message: "Failed to update special.",
     });
   }
+
+  if (uploaded && oldPublicId) {
+    try {
+      await cloudinary.uploader.destroy(oldPublicId);
+    } catch (cleanupError) {
+      console.error("Previous special image cleanup failed:", cleanupError);
+    }
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: "Special updated.",
+    special,
+  });
 };
 
 export const deleteSpecial = async (req, res) => {
@@ -657,23 +666,10 @@ export const uploadMenuImage = async (req, res) => {
       });
     }
 
-    const result = await new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        {
-          folder: "bellbite-campus/menu",
-          resource_type: "image",
-        },
-        (error, result) => {
-          if (error) {
-            reject(error);
-          } else {
-            resolve(result);
-          }
-        }
-      );
-
-      stream.end(req.file.buffer);
-    });
+    const result = await uploadImageBuffer(
+      req.file.buffer,
+      "bellbite-campus/menu"
+    );
 
     uploadedPublicId = result.public_id;
 

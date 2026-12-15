@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Footer } from '../../components/layout/Footer';
 import { Navbar } from '../../components/layout/Navbar';
 import { FoodCard } from '../../components/food/FoodCard';
-import { TodaySpecials } from '../../components/food/TodaySpecials';
+import { TodaySpecial } from '../../components/menu/TodaySpecial';
 import { categories } from '../../data/mockData';
 import { apiClient, getApiErrorMessage } from '../../services/api';
 import type { MenuItem } from '../../types/api';
@@ -77,7 +77,7 @@ export function ViewMenuPage() {
           </form>
         </div>
 
-        <TodaySpecials />
+        <TodaySpecial />
 
         <section className="mt-10">
           <div className="mb-6 flex items-center justify-between gap-4">

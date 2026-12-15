@@ -32,7 +32,26 @@ test("preparation time accepts the supported 1-180 minute range only", () => {
   }
 });
 
-test("specials validate calendar dates and parse multipart availability", () => {
+test("reviews require a valid star rating and a non-empty comment", () => {
+  assert.equal(
+    createReviewSchema.safeParse({
+      body: { rating: "5", comment: "Fresh and tasty" },
+    }).success,
+    true
+  );
+  assert.equal(
+    createReviewSchema.safeParse({
+      body: { rating: "6", comment: "Fresh and tasty" },
+    }).success,
+    false
+  );
+  assert.equal(
+    updateReviewSchema.safeParse({ body: {} }).success,
+    false
+  );
+});
+
+test("specials validate real dates and multipart availability values", () => {
   const valid = createSpecialSchema.safeParse({
     body: {
       name: "Paneer wrap",
@@ -58,36 +77,17 @@ test("specials validate calendar dates and parse multipart availability", () => 
   assert.equal(invalidDate.success, false);
 });
 
-test("reviews require a valid star rating and a non-empty comment", () => {
-  assert.equal(
-    createReviewSchema.safeParse({
-      body: { rating: "5", comment: "Fresh and tasty" },
-    }).success,
-    true
-  );
-  assert.equal(
-    createReviewSchema.safeParse({
-      body: { rating: "6", comment: "Fresh and tasty" },
-    }).success,
-    false
-  );
-  assert.equal(
-    updateReviewSchema.safeParse({ body: {} }).success,
-    false
-  );
-});
-
-test("menu specials and order timestamps validate with backwards-compatible defaults", async () => {
+test("menu model supports specials without changing regular menu defaults", async () => {
   const createdBy = new mongoose.Types.ObjectId();
-  const regularMenuItem = new Menu({
+  const regularItem = new Menu({
     name: "Regular meal",
     price: 100,
     category: "lunch",
     createdBy,
   });
-  await regularMenuItem.validate();
-  assert.equal(regularMenuItem.isSpecial, false);
-  assert.equal(regularMenuItem.specialDate, null);
+  await regularItem.validate();
+  assert.equal(regularItem.isSpecial, false);
+  assert.equal(regularItem.specialDate, null);
 
   const special = new Menu({
     name: "Today's meal",
@@ -98,14 +98,16 @@ test("menu specials and order timestamps validate with backwards-compatible defa
     createdBy,
   });
   await special.validate();
+});
 
+test("order timer and payment timestamps have compatible defaults", async () => {
   const order = new Order({
     orderNumber: "BB-TEST-ORDER",
     user: new mongoose.Types.ObjectId(),
     items: [{
-      menuItem: regularMenuItem._id,
-      name: regularMenuItem.name,
-      price: regularMenuItem.price,
+      menuItem: new mongoose.Types.ObjectId(),
+      name: "Regular meal",
+      price: 100,
       quantity: 1,
     }],
     subtotal: 100,

@@ -42,8 +42,8 @@ Use HTTPS in production. Student accounts require a unique College ID. Exactly o
 - Canteen staff and admins can process orders and manage menu availability; admins also have sales analytics, menu removal, and staff-account management.
 - Order status and notifications use the backend Socket.IO events, with order status polling as a fallback.
 - Admin overview revenue and order counts are aggregated from MongoDB and refresh on order/payment events. Preparation countdown deadlines are persisted with orders; admins can adjust them while orders are active.
-- Admins can manage date-specific specials with Cloudinary images. Available specials for the current India Standard Time date appear on the home and menu pages.
 - Students and faculty can review items in completed orders. They can edit or remove their own reviews; admins can moderate reviews from the admin dashboard.
+- Admins can manage date-specific specials with Cloudinary images. Available specials for the current India Standard Time date appear at the top of the menu page and refresh automatically.
 
 ## Validation
 
@@ -52,4 +52,4 @@ npm run build
 npm test
 ```
 
-The frontend does not currently have a separate UI test suite. `npm test` runs focused backend validation tests for preparation timers, special dates, and review input.
+The frontend does not currently have a separate UI test suite. `npm test` runs focused backend validation tests for preparation timers and review input.

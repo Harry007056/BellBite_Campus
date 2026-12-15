@@ -102,7 +102,6 @@ menuSchema.index({
   isActive: 1,
   isAvailable: 1,
 });
-
 const Menu = mongoose.model("Menu", menuSchema);
 
 export default Menu;
