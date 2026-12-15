@@ -65,6 +65,8 @@ export function HomePage() {
       <Navbar />
 
       <main>
+        <TodaySpecials />
+
         <section className="relative overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(201,108,75,0.18),_transparent_35%),radial-gradient(circle_at_bottom_right,_rgba(255,138,53,0.15),_transparent_30%)]" />
           <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.2fr,0.8fr] lg:px-8 lg:py-24">
@@ -138,8 +140,6 @@ export function HomePage() {
             ))}
           </div>
         </section>
-
-        <TodaySpecials />
 
         <section className="bg-[#FDEFE9] py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
