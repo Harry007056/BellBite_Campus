@@ -4,9 +4,13 @@ import jwt from "jsonwebtoken";
 let io;
 
 const allowedOrigins = [
-  "https://bell-bite-campus.vercel.app",
-  process.env.CLIENT_URL?.replace(/\/$/, ""),
-].filter(Boolean);
+  ...new Set(
+    [
+      "https://bell-bite-campus.vercel.app",
+      process.env.CLIENT_URL?.replace(/\/$/, ""),
+    ].filter(Boolean)
+  ),
+];
 
 const isAllowedOrigin = (origin) => {
   if (!origin || allowedOrigins.includes(origin)) return true;

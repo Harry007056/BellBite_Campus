@@ -58,9 +58,13 @@ const httpServer = http.createServer(app);
 // ==========================================
 
 const allowedOrigins = [
-  "https://bell-bite-campus.vercel.app",
-  process.env.CLIENT_URL?.replace(/\/$/, ""),
-].filter(Boolean);
+  ...new Set(
+    [
+      "https://bell-bite-campus.vercel.app",
+      process.env.CLIENT_URL?.replace(/\/$/, ""),
+    ].filter(Boolean)
+  ),
+];
 
 console.log("Allowed CORS Origins:", allowedOrigins);
 
